@@ -14,7 +14,10 @@ export const list = query({
       .withIndex("by_number")
       .order("asc")
       .paginate(args.paginationOpts);
-    return { ...result, page: await Promise.all(result.page.map((ch) => withLogoUrl(ctx, ch))) };
+    return {
+      ...result,
+      page: await Promise.all(result.page.map((ch) => withLogoUrl(ctx, ch))),
+    };
   },
 });
 
@@ -59,7 +62,10 @@ export const generateLogoUploadUrl = mutation({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
-      throw new ConvexError({ message: "Sign in to upload logos", code: "UNAUTHENTICATED" });
+      throw new ConvexError({
+        message: "Sign in to upload logos",
+        code: "UNAUTHENTICATED",
+      });
     }
     return await ctx.storage.generateUploadUrl();
   },
@@ -110,7 +116,10 @@ export const update = mutation({
     const { id, ...fields } = args;
     const current = await ctx.db.get(id);
     if (!current) {
-      throw new ConvexError({ message: "Channel not found", code: "NOT_FOUND" });
+      throw new ConvexError({
+        message: "Channel not found",
+        code: "NOT_FOUND",
+      });
     }
     const existing = await ctx.db
       .query("channels")
@@ -141,7 +150,9 @@ export const removeAllBatch = mutation({
     const deleted = args.deletedSoFar + batch.length;
     if (batch.length === 200) {
       // More channels remain — schedule the next batch immediately
-      await ctx.scheduler.runAfter(0, api.channels.removeAllBatch, { deletedSoFar: deleted });
+      await ctx.scheduler.runAfter(0, api.channels.removeAllBatch, {
+        deletedSoFar: deleted,
+      });
     }
     return { deleted, done: batch.length < 200 };
   },
@@ -151,7 +162,9 @@ export const removeAllBatch = mutation({
 export const removeAll = mutation({
   args: {},
   handler: async (ctx): Promise<{ started: boolean }> => {
-    await ctx.scheduler.runAfter(0, api.channels.removeAllBatch, { deletedSoFar: 0 });
+    await ctx.scheduler.runAfter(0, api.channels.removeAllBatch, {
+      deletedSoFar: 0,
+    });
     return { started: true };
   },
 });
@@ -178,12 +191,33 @@ export const bulkCreate = mutation({
         description: v.string(),
         isLive: v.boolean(),
         number: v.number(),
-      })
+        sourceId: v.optional(v.string()),
+        sourceLogoUrl: v.optional(v.string()),
+      }),
     ),
   },
+  returns: v.object({
+    created: v.number(),
+    skipped: v.number(),
+    channels: v.array(
+      v.object({
+        _id: v.id("channels"),
+        categoryId: v.id("categories"),
+        name: v.string(),
+        streamUrl: v.string(),
+        logoColor: v.string(),
+        description: v.string(),
+        isLive: v.boolean(),
+        number: v.number(),
+        sourceId: v.optional(v.string()),
+        sourceLogoUrl: v.optional(v.string()),
+      }),
+    ),
+  }),
   handler: async (ctx, args) => {
     let created = 0;
     let skipped = 0;
+    const channels = [];
     for (const ch of args.channels) {
       const existing = await ctx.db
         .query("channels")
@@ -191,11 +225,24 @@ export const bulkCreate = mutation({
         .first();
       if (existing) {
         skipped++;
+        channels.push({
+          _id: existing._id,
+          categoryId: existing.categoryId,
+          name: existing.name,
+          streamUrl: existing.streamUrl,
+          logoColor: existing.logoColor,
+          description: existing.description,
+          isLive: existing.isLive,
+          number: existing.number,
+          sourceId: existing.sourceId,
+          sourceLogoUrl: existing.sourceLogoUrl,
+        });
       } else {
-        await ctx.db.insert("channels", ch);
+        const _id = await ctx.db.insert("channels", ch);
+        channels.push({ _id, ...ch });
         created++;
       }
     }
-    return { created, skipped };
+    return { created, skipped, channels };
   },
 });

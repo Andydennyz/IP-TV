@@ -8,6 +8,8 @@
     "preview": "vite preview",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "d1:migrate": "node scripts/migrate-d1.mjs",
+    "d1:import": "node scripts/import-d1-catalog.mjs",
     "prettier-fix": "prettier --write .",
     "prettier-check": "prettier --check ."
   },

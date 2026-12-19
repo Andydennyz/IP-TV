@@ -22,6 +22,8 @@ export default defineSchema({
     description: v.string(),
     isLive: v.boolean(),
     number: v.number(),
+    sourceId: v.optional(v.string()),
+    sourceLogoUrl: v.optional(v.string()),
     // Optional uploaded logo; the color badge is used when absent
     logoImageId: v.optional(v.id("_storage")),
   })
@@ -53,7 +55,7 @@ export default defineSchema({
     title: v.string(),
     description: v.string(),
     startTime: v.string(), // ISO 8601 UTC
-    endTime: v.string(),   // ISO 8601 UTC
+    endTime: v.string(), // ISO 8601 UTC
     genre: v.string(),
   })
     .index("by_channel", ["channelId"])

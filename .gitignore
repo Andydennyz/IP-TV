@@ -29,3 +29,6 @@ tsconfig.tsbuildinfo
 
 # Environment variables
 .env*
+
+# Exported catalog snapshots contain full stream URLs.
+iptv-channel-catalog.json

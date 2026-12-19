@@ -48,21 +48,28 @@ export default function Index() {
     results: allChannels,
     status: channelsStatus,
     loadMore,
-  } = usePaginatedQuery(api.channels.list, {}, { initialNumItems: PAGE_SIZE });
+  } = usePaginatedQuery(api.channels.list, import.meta.env.DEV ? {} : "skip", {
+    initialNumItems: PAGE_SIZE,
+  });
 
-  const seedPrograms = useMutation(api.programs.seedPrograms);
   const setFavoritesMutation = useMutation(api.sync.setFavorites);
   const addToHistoryMutation = useMutation(api.sync.addToHistory);
   const bulkAddHistoryMutation = useMutation(api.sync.bulkAddHistory);
   const setLastChannelMutation = useMutation(api.sync.setLastChannel);
 
-  const { favorites: cloudFavorites, history: cloudHistory, lastChannelId, isAuthenticated } =
-    useUserSync();
+  const {
+    favorites: cloudFavorites,
+    history: cloudHistory,
+    lastChannelId,
+    isAuthenticated,
+  } = useUserSync();
 
   const [view, setView] = useState<ViewState>("all");
   const [selectedChannel, setSelectedChannel] = useState<Channel | null>(null);
   const [localFavorites, setLocalFavorites] = useState<string[]>(loadFavorites);
   const [localHistory, setLocalHistory] = useState<HistoryEntry[]>(loadHistory);
+  const [d1Channels, setD1Channels] = useState<Channel[]>();
+  const [catalogError, setCatalogError] = useState<string>();
 
   const [infoPanelOpen, setInfoPanelOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -75,15 +82,74 @@ export default function Index() {
 
   // Keep loading more pages until all channels are fetched
   useEffect(() => {
-    if (channelsStatus === "CanLoadMore") {
+    if (import.meta.env.DEV && channelsStatus === "CanLoadMore") {
       loadMore(PAGE_SIZE);
     }
   }, [channelsStatus, loadMore]);
 
-  // Seed program data eagerly so the EPG is ready when the user opens it
   useEffect(() => {
-    void seedPrograms();
-  }, [seedPrograms]);
+    if (import.meta.env.DEV) return;
+
+    const controller = new AbortController();
+    void fetch("/api/channels", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) {
+          const error = (await response.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          throw new Error(
+            error?.error ??
+              `Channel catalog request failed (${response.status}).`,
+          );
+        }
+        return (await response.json()) as {
+          channels: Array<{
+            id: string;
+            categoryId: string;
+            name: string;
+            streamUrl: string;
+            logoColor: string;
+            description: string;
+            isLive: number;
+            number: number;
+            sourceId: string | null;
+            logoUrl: string | null;
+          }>;
+        };
+      })
+      .then(({ channels }) => {
+        setD1Channels(
+          channels.map((channel) => ({
+            _id: channel.id as Channel["_id"],
+            categoryId: channel.categoryId as Channel["categoryId"],
+            name: channel.name,
+            streamUrl: channel.streamUrl,
+            logoColor: channel.logoColor,
+            description: channel.description,
+            isLive: channel.isLive === 1,
+            number: channel.number,
+            sourceId: channel.sourceId ?? undefined,
+            sourceLogoUrl: channel.logoUrl ?? undefined,
+            logoUrl: channel.logoUrl,
+          })),
+        );
+        setCatalogError(undefined);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        console.error(
+          "Failed to load the Cloudflare D1 channel catalog",
+          error,
+        );
+        setCatalogError(
+          error instanceof Error ? error.message : "Unable to load channels.",
+        );
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  const channels = import.meta.env.DEV ? allChannels : d1Channels;
 
   // On sign-in transition: merge local data into cloud then clear localStorage
   useEffect(() => {
@@ -136,23 +202,33 @@ export default function Index() {
     if (!isAuthenticated) {
       mergedRef.current = false;
     }
-  }, [isAuthenticated, cloudFavorites, cloudHistory, setFavoritesMutation, bulkAddHistoryMutation]);
+  }, [
+    isAuthenticated,
+    cloudFavorites,
+    cloudHistory,
+    setFavoritesMutation,
+    bulkAddHistoryMutation,
+  ]);
 
   // Effective favorites/history: cloud when authenticated, local otherwise
-  const favorites = isAuthenticated ? (cloudFavorites ?? localFavorites) : localFavorites;
-  const history = isAuthenticated ? (cloudHistory ?? localHistory) : localHistory;
+  const favorites = isAuthenticated
+    ? (cloudFavorites ?? localFavorites)
+    : localFavorites;
+  const history = isAuthenticated
+    ? (cloudHistory ?? localHistory)
+    : localHistory;
 
   const initialChannel = useMemo(() => {
-    if (selectedChannel || allChannels.length === 0) return null;
+    if (selectedChannel || !channels || channels.length === 0) return null;
     if (isAuthenticated && lastChannelId === undefined) return null;
 
     const targetId = isAuthenticated ? lastChannelId : null;
     return targetId
-      ? (allChannels.find((channel) => channel._id === targetId) ??
-          allChannels[0] ??
+      ? (channels.find((channel) => channel._id === targetId) ??
+          channels[0] ??
           null)
-      : (allChannels[0] ?? null);
-  }, [allChannels, isAuthenticated, lastChannelId, selectedChannel]);
+      : (channels[0] ?? null);
+  }, [channels, isAuthenticated, lastChannelId, selectedChannel]);
   const currentChannel = selectedChannel ?? initialChannel;
 
   const selectChannel = useCallback(
@@ -172,7 +248,7 @@ export default function Index() {
         setLocalHistory(loadHistory());
       }
     },
-    [isAuthenticated, addToHistoryMutation, setLastChannelMutation]
+    [isAuthenticated, addToHistoryMutation, setLastChannelMutation],
   );
 
   // Auto-select channel on load: prefer lastChannelId from cloud/local, else first channel
@@ -183,14 +259,20 @@ export default function Index() {
     if (isAuthenticated) {
       void setLastChannelMutation({ channelId: initialChannel._id });
     }
-  }, [initialChannel, isAuthenticated, selectedChannel, setLastChannelMutation]);
+  }, [
+    initialChannel,
+    isAuthenticated,
+    selectedChannel,
+    setLastChannelMutation,
+  ]);
 
   const filteredChannels = useMemo(() => {
-    const channels = allChannels ?? [];
-    if (view === "all") return channels;
-    if (view === "favorites") return channels.filter((ch) => favorites.includes(ch._id));
-    return channels.filter((ch) => ch.categoryId === view);
-  }, [allChannels, view, favorites]);
+    const availableChannels = channels ?? [];
+    if (view === "all") return availableChannels;
+    if (view === "favorites")
+      return availableChannels.filter((ch) => favorites.includes(ch._id));
+    return availableChannels.filter((ch) => ch.categoryId === view);
+  }, [channels, view, favorites]);
 
   const toggleFavorite = useCallback(
     (channelId: string) => {
@@ -210,14 +292,19 @@ export default function Index() {
         });
       }
     },
-    [isAuthenticated, cloudFavorites, setFavoritesMutation]
+    [isAuthenticated, cloudFavorites, setFavoritesMutation],
   );
 
   // Global hotkeys: M = mute, F = fullscreen, H = favorite, I = info, ? = help
   const handleGlobalKey = useCallback(
     (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || (e.target as HTMLElement).isContentEditable) return;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        (e.target as HTMLElement).isContentEditable
+      )
+        return;
       if (shortcutsOpen || searchOpen) return;
 
       const video = videoRef.current;
@@ -257,7 +344,7 @@ export default function Index() {
           break;
       }
     },
-    [currentChannel, shortcutsOpen, searchOpen, toggleFavorite]
+    [currentChannel, shortcutsOpen, searchOpen, toggleFavorite],
   );
 
   useEffect(() => {
@@ -267,10 +354,17 @@ export default function Index() {
 
   const categoryName = useMemo(() => {
     if (!currentChannel) return "";
-    return (categories ?? []).find((c) => c._id === currentChannel.categoryId)?.name ?? "";
+    return (
+      (categories ?? []).find((c) => c._id === currentChannel.categoryId)
+        ?.name ?? ""
+    );
   }, [currentChannel, categories]);
 
-  const isLoading = categories === undefined || channelsStatus === "LoadingFirstPage";
+  const isLoading =
+    categories === undefined ||
+    (import.meta.env.DEV
+      ? channelsStatus === "LoadingFirstPage"
+      : channels === undefined && catalogError === undefined);
 
   return (
     <div className="flex h-[100dvh] overflow-hidden bg-background select-none">
@@ -297,7 +391,7 @@ export default function Index() {
         ) : view === "history" ? (
           <HistoryPanel
             history={history}
-            channels={allChannels ?? []}
+            channels={channels ?? []}
             onSelectChannel={(channel) => {
               selectChannel(channel);
               setView("all");
@@ -312,7 +406,8 @@ export default function Index() {
         ) : (
           <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
             {/* Video player – top on mobile (55% height), right pane on desktop */}
-            <div className="md:flex-1 relative flex overflow-hidden min-h-0 order-1 md:order-2"
+            <div
+              className="md:flex-1 relative flex overflow-hidden min-h-0 order-1 md:order-2"
               style={{ height: "clamp(180px, 40vh, 360px)" }}
             >
               <VideoPlayer
@@ -325,7 +420,11 @@ export default function Index() {
               <ChannelInfoPanel
                 channel={currentChannel}
                 categoryName={categoryName}
-                isFavorite={currentChannel ? favorites.includes(currentChannel._id) : false}
+                isFavorite={
+                  currentChannel
+                    ? favorites.includes(currentChannel._id)
+                    : false
+                }
                 onToggleFavorite={toggleFavorite}
                 onClose={() => setInfoPanelOpen(false)}
                 open={infoPanelOpen}
@@ -336,6 +435,7 @@ export default function Index() {
             <div className="order-2 md:order-1 md:w-[280px] md:shrink-0 flex-1 md:h-full overflow-hidden border-t md:border-t-0 md:border-r border-border">
               <ChannelList
                 channels={filteredChannels}
+                loadError={catalogError}
                 currentChannel={currentChannel}
                 onSelectChannel={selectChannel}
                 favorites={favorites}

@@ -20,9 +20,9 @@ If you are developing a production application, we recommend updating the config
 
 ```js
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(["dist"]),
   {
-    files: ['**/*.{ts,tsx}'],
+    files: ["**/*.{ts,tsx}"],
     extends: [
       // Other configs...
 
@@ -37,42 +37,78 @@ export default defineConfig([
     ],
     languageOptions: {
       parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
+        project: ["./tsconfig.node.json", "./tsconfig.app.json"],
         tsconfigRootDir: import.meta.dirname,
       },
       // other options...
     },
   },
-])
-
+]);
 ```
 
 You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
 
 ```js
 // eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+import reactX from "eslint-plugin-react-x";
+import reactDom from "eslint-plugin-react-dom";
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(["dist"]),
   {
-    files: ['**/*.{ts,tsx}'],
+    files: ["**/*.{ts,tsx}"],
     extends: [
       // Other configs...
       // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
+      reactX.configs["recommended-typescript"],
       // Enable lint rules for React DOM
       reactDom.configs.recommended,
     ],
     languageOptions: {
       parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
+        project: ["./tsconfig.node.json", "./tsconfig.app.json"],
         tsconfigRootDir: import.meta.dirname,
       },
       // other options...
     },
   },
-])
-
+]);
 ```
+
+## Cloudflare D1 channel catalog
+
+The production channel list is served from Cloudflare D1 through the Pages
+Function at `/api/channels`. Local Vite development continues to use Convex.
+The D1 rows retain the Convex channel and category IDs so existing favorites,
+history, and guide references continue to work.
+
+### Initial setup
+
+1. Create a D1 database named `iptv-channels` in Cloudflare.
+2. In the Pages project, add a D1 binding named `DB` pointing to that database.
+   Configure the binding in both production and preview environments, then
+   redeploy.
+3. Authenticate Wrangler and apply the schema:
+
+   ```sh
+   npx wrangler login
+   npm run d1:migrate
+   ```
+
+4. In the app's channel manager, import
+   `https://iptv-org.github.io/iptv/index.category.m3u` into Convex. When the
+   import completes, download the D1 catalog snapshot.
+5. From the project root, copy the downloaded JSON file into the project
+   directory and import it:
+
+   ```sh
+   npm run d1:import -- ./iptv-channel-catalog.json
+   ```
+
+The import uses a versioned catalog ID and only switches the active catalog
+after all rows have been written. Re-import the M3U into Convex and repeat the
+snapshot import whenever you want to refresh D1. The downloaded snapshot
+contains public channel metadata and stream URLs; keep it out of source control.
+
+For a database with a different name, set `D1_DATABASE_NAME` when running the
+migration and import commands.

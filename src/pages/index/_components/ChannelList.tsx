@@ -22,6 +22,7 @@ type Props = {
   favorites: string[];
   onToggleFavorite: (channelId: string) => void;
   isLoading: boolean;
+  loadError?: string;
   view: ViewState; // Resets search when the view changes
 };
 
@@ -34,12 +35,15 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
     <>
       {parts.map((part, i) =>
         part.toLowerCase() === query.toLowerCase() ? (
-          <mark key={i} className="bg-primary/25 text-primary not-italic rounded-sm">
+          <mark
+            key={i}
+            className="bg-primary/25 text-primary not-italic rounded-sm"
+          >
             {part}
           </mark>
         ) : (
           <span key={i}>{part}</span>
-        )
+        ),
       )}
     </>
   );
@@ -54,6 +58,7 @@ export default function ChannelList({
   favorites,
   onToggleFavorite,
   isLoading,
+  loadError,
   view,
 }: Props) {
   const [searchState, setSearchState] = useState({ view, query: "" });
@@ -71,7 +76,9 @@ export default function ChannelList({
 
   // Auto-scroll the active channel into view (after keyboard nav)
   useEffect(() => {
-    const el = listRef.current?.querySelector<HTMLElement>('[data-active="true"]');
+    const el = listRef.current?.querySelector<HTMLElement>(
+      '[data-active="true"]',
+    );
     el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [currentChannel?._id]);
 
@@ -84,7 +91,7 @@ export default function ChannelList({
         (ch) =>
           ch.name.toLowerCase().includes(q) ||
           ch.description.toLowerCase().includes(q) ||
-          String(ch.number).includes(q)
+          String(ch.number).includes(q),
       );
     }
     if (liveOnly) {
@@ -107,7 +114,9 @@ export default function ChannelList({
       // Ignore keys typed into other inputs (e.g. the global search dialog)
       const inOtherInput =
         !isSearchFocused &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable);
       if (inOtherInput) return;
 
       if (e.key === "Escape") {
@@ -122,7 +131,7 @@ export default function ChannelList({
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         const currentIdx = displayChannels.findIndex(
-          (ch) => ch._id === currentChannel?._id
+          (ch) => ch._id === currentChannel?._id,
         );
         const newIdx =
           e.key === "ArrowDown"
@@ -135,7 +144,7 @@ export default function ChannelList({
         }
       }
     },
-    [displayChannels, currentChannel, onSelectChannel, view]
+    [displayChannels, currentChannel, onSelectChannel, view],
   );
 
   useEffect(() => {
@@ -148,7 +157,6 @@ export default function ChannelList({
 
   return (
     <div className="w-[280px] shrink-0 h-full border-r border-border bg-card flex flex-col overflow-hidden">
-
       {/* Panel header */}
       <div className="px-4 py-3 border-b border-border flex items-center justify-between shrink-0">
         <h2 className="text-[9px] font-semibold text-muted-foreground uppercase tracking-widest">
@@ -159,7 +167,10 @@ export default function ChannelList({
             {isFiltering ? (
               <>
                 <span className="text-primary">{displayChannels.length}</span>
-                <span className="text-muted-foreground/40"> / {channels.length}</span>
+                <span className="text-muted-foreground/40">
+                  {" "}
+                  / {channels.length}
+                </span>
               </>
             ) : (
               channels.length
@@ -185,7 +196,7 @@ export default function ChannelList({
                 "placeholder:text-muted-foreground/30",
                 "focus:outline-none focus:border-primary/40 focus:bg-muted/70",
                 "transition-colors",
-                searchQuery ? "pr-8" : "pr-3"
+                searchQuery ? "pr-8" : "pr-3",
               )}
             />
             {searchQuery && (
@@ -218,16 +229,20 @@ export default function ChannelList({
               "flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full border transition-all duration-150 cursor-pointer",
               liveOnly
                 ? "bg-red-600/20 border-red-500/40 text-red-400"
-                : "bg-muted/50 border-border/40 text-muted-foreground hover:text-foreground hover:border-border"
+                : "bg-muted/50 border-border/40 text-muted-foreground hover:text-foreground hover:border-border",
             )}
           >
             <Wifi className="w-2.5 h-2.5" />
             Live Only
             {liveCount > 0 && (
-              <span className={cn(
-                "ml-0.5 rounded-full px-1 text-[9px]",
-                liveOnly ? "bg-red-500/20 text-red-300" : "bg-muted text-muted-foreground/60"
-              )}>
+              <span
+                className={cn(
+                  "ml-0.5 rounded-full px-1 text-[9px]",
+                  liveOnly
+                    ? "bg-red-500/20 text-red-300"
+                    : "bg-muted text-muted-foreground/60",
+                )}
+              >
                 {liveCount}
               </span>
             )}
@@ -235,13 +250,19 @@ export default function ChannelList({
 
           {/* Sort toggle */}
           <button
-            onClick={() => setSortOrder((s) => s === "number" ? "name" : "number")}
-            title={sortOrder === "number" ? "Sorted by channel number — click to sort A–Z" : "Sorted A–Z — click to sort by number"}
+            onClick={() =>
+              setSortOrder((s) => (s === "number" ? "name" : "number"))
+            }
+            title={
+              sortOrder === "number"
+                ? "Sorted by channel number — click to sort A–Z"
+                : "Sorted A–Z — click to sort by number"
+            }
             className={cn(
               "flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full border transition-all duration-150 cursor-pointer ml-auto shrink-0",
               sortOrder === "name"
                 ? "bg-primary/15 border-primary/30 text-primary"
-                : "bg-muted/50 border-border/40 text-muted-foreground hover:text-foreground hover:border-border"
+                : "bg-muted/50 border-border/40 text-muted-foreground hover:text-foreground hover:border-border",
             )}
           >
             <ArrowUpDown className="w-2.5 h-2.5" />
@@ -273,12 +294,17 @@ export default function ChannelList({
                   <Tv />
                 </EmptyMedia>
                 <EmptyTitle>
-                  {isFiltering ? "No results" : "No channels"}
+                  {loadError
+                    ? "Unable to load channels"
+                    : isFiltering
+                      ? "No results"
+                      : "No channels"}
                 </EmptyTitle>
                 <EmptyDescription>
-                  {isFiltering
-                    ? `Nothing matched "${debouncedQuery}"`
-                    : "Nothing to show in this view"}
+                  {loadError ??
+                    (isFiltering
+                      ? `Nothing matched "${debouncedQuery}"`
+                      : "Nothing to show in this view")}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -296,7 +322,7 @@ export default function ChannelList({
                 className={cn(
                   "group relative flex items-center gap-3 px-3 py-2.5 cursor-pointer",
                   "border-b border-border/40 hover:bg-white/[0.04] transition-colors duration-100",
-                  isActive && "bg-primary/10"
+                  isActive && "bg-primary/10",
                 )}
               >
                 {/* Active indicator bar */}
@@ -310,7 +336,11 @@ export default function ChannelList({
                 </span>
 
                 {/* Logo badge */}
-                <ChannelLogo name={channel.name} color={channel.logoColor} logoUrl={channel.logoUrl} />
+                <ChannelLogo
+                  name={channel.name}
+                  color={channel.logoColor}
+                  logoUrl={channel.logoUrl}
+                />
 
                 {/* Text info */}
                 <div className="flex-1 min-w-0">
@@ -318,10 +348,13 @@ export default function ChannelList({
                     <span
                       className={cn(
                         "text-[13px] font-medium truncate leading-tight",
-                        isActive ? "text-primary" : "text-foreground"
+                        isActive ? "text-primary" : "text-foreground",
                       )}
                     >
-                      <HighlightMatch text={channel.name} query={debouncedQuery} />
+                      <HighlightMatch
+                        text={channel.name}
+                        query={debouncedQuery}
+                      />
                     </span>
                     {channel.isLive && (
                       <span className="flex items-center gap-1 shrink-0 text-[8px] font-bold bg-red-600/90 text-white px-1.5 py-0.5 rounded uppercase tracking-wider">
@@ -331,7 +364,10 @@ export default function ChannelList({
                     )}
                   </div>
                   <p className="text-[11px] text-muted-foreground/60 truncate leading-tight">
-                    <HighlightMatch text={channel.description} query={debouncedQuery} />
+                    <HighlightMatch
+                      text={channel.description}
+                      query={debouncedQuery}
+                    />
                   </p>
                 </div>
 
@@ -346,7 +382,7 @@ export default function ChannelList({
                     "shrink-0 p-1 rounded transition-all duration-150",
                     isFav
                       ? "text-yellow-400"
-                      : "text-muted-foreground/40 opacity-0 group-hover:opacity-100"
+                      : "text-muted-foreground/40 opacity-0 group-hover:opacity-100",
                   )}
                 >
                   <Heart
@@ -364,7 +400,8 @@ export default function ChannelList({
       {!isLoading && (
         <div className="px-4 py-2 border-t border-border/40 shrink-0">
           <p className="text-[9px] text-muted-foreground/25 text-center tracking-wider">
-            ↑↓ switch &nbsp;·&nbsp; / search &nbsp;·&nbsp; Esc clear &nbsp;·&nbsp; ? help
+            ↑↓ switch &nbsp;·&nbsp; / search &nbsp;·&nbsp; Esc clear
+            &nbsp;·&nbsp; ? help
           </p>
         </div>
       )}

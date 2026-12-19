@@ -1,6 +1,6 @@
 import type { Doc } from "@/convex/_generated/dataModel.d.ts";
 
-type Channel = Doc<"channels">;
+type Channel = Pick<Doc<"channels">, "_id" | "name" | "number" | "logoColor">;
 
 const HISTORY_KEY = "streamtv-history";
 const MAX_HISTORY = 20;

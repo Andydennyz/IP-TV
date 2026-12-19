@@ -6,6 +6,7 @@ export type M3UEntry = {
   url: string;
   group: string;
   tvgId: string;
+  tvgLogo: string;
   duration: number;
 };
 
@@ -44,17 +45,20 @@ export function parseM3U(text: string): M3UEntry[] {
 
       // Channel name: last comma-separated segment on the #EXTINF line
       const commaIdx = pendingInfo.lastIndexOf(",");
-      const rawName = commaIdx >= 0 ? pendingInfo.slice(commaIdx + 1).trim() : "";
+      const rawName =
+        commaIdx >= 0 ? pendingInfo.slice(commaIdx + 1).trim() : "";
 
       const tvgName = extractAttr(pendingInfo, "tvg-name");
       const group = extractAttr(pendingInfo, "group-title");
       const tvgId = extractAttr(pendingInfo, "tvg-id");
+      const tvgLogo = extractAttr(pendingInfo, "tvg-logo");
 
       entries.push({
         name: tvgName || rawName || "Unknown Channel",
         url: line,
         group: group || "General",
         tvgId,
+        tvgLogo,
         duration,
       });
       pendingInfo = null;

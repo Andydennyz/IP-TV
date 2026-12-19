@@ -22,6 +22,14 @@ export default defineConfig({
       },
       {
         extends: true,
+        test: {
+          name: "pages-functions",
+          environment: "edge-runtime",
+          include: ["functions/**/*.test.ts"],
+        },
+      },
+      {
+        extends: true,
         plugins: [react()],
         test: {
           name: "frontend",

@@ -12,6 +12,7 @@ import {
   Loader2,
   X,
   ChevronRight,
+  Download,
 } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -52,6 +53,19 @@ function colorForGroup(group: string): string {
 type Step = "source" | "preview" | "done";
 
 type ImportResult = { created: number; skipped: number };
+type CatalogSnapshotChannel = {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  name: string;
+  streamUrl: string;
+  logoColor: string;
+  description: string;
+  isLive: boolean;
+  number: number;
+  sourceId: string | null;
+  logoUrl: string | null;
+};
 
 type Props = {
   open: boolean;
@@ -78,8 +92,14 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
   const [entries, setEntries] = useState<M3UEntry[]>([]);
   const [parseError, setParseError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null);
+  const [importProgress, setImportProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
+  const [catalogSnapshot, setCatalogSnapshot] = useState<
+    CatalogSnapshotChannel[]
+  >([]);
 
   function reset() {
     setStep("source");
@@ -89,6 +109,7 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
     setLoading(false);
     setImportProgress(null);
     setImportResult(null);
+    setCatalogSnapshot([]);
   }
 
   function handleClose(open: boolean) {
@@ -101,7 +122,7 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
     const parsed = parseM3U(text);
     if (parsed.length === 0) {
       setParseError(
-        "No channels found. Make sure the file is a valid M3U playlist."
+        "No channels found. Make sure the file is a valid M3U playlist.",
       );
       return;
     }
@@ -133,7 +154,7 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
       await loadFromText(text);
     } catch (err) {
       setParseError(
-        `Could not fetch the playlist: ${err instanceof Error ? err.message : "Unknown error"}`
+        `Could not fetch the playlist: ${err instanceof Error ? err.message : "Unknown error"}`,
       );
     } finally {
       setLoading(false);
@@ -150,6 +171,9 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
         const id = await findOrCreateCategory({ name: group, icon: "Tv" });
         groupToId[group] = id;
       }
+      const categoryNameById = new Map(
+        Object.entries(groupToId).map(([name, id]) => [id, name]),
+      );
 
       const channelsToCreate = entries.map((entry, i) => ({
         name: entry.name,
@@ -159,30 +183,74 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
         description: entry.group,
         isLive: true,
         number: 10000 + i + 1,
+        ...(entry.tvgId ? { sourceId: entry.tvgId } : {}),
+        ...(entry.tvgLogo ? { sourceLogoUrl: entry.tvgLogo } : {}),
       }));
 
       // Batch into chunks of 500 to stay within Convex mutation limits
       const BATCH_SIZE = 500;
       let totalCreated = 0;
       let totalSkipped = 0;
+      const importedChannels: CatalogSnapshotChannel[] = [];
       for (let i = 0; i < channelsToCreate.length; i += BATCH_SIZE) {
         const batch = channelsToCreate.slice(i, i + BATCH_SIZE);
         const result = await bulkCreate({ channels: batch });
         totalCreated += result.created;
         totalSkipped += result.skipped;
-        setImportProgress({ done: Math.min(i + BATCH_SIZE, channelsToCreate.length), total: channelsToCreate.length });
+        result.channels.forEach((channel, batchIndex) => {
+          const entry = entries[i + batchIndex];
+          if (!entry) return;
+          importedChannels.push({
+            id: channel._id,
+            categoryId: channel.categoryId,
+            categoryName:
+              categoryNameById.get(channel.categoryId) ?? entry.group,
+            name: channel.name,
+            streamUrl: channel.streamUrl,
+            logoColor: channel.logoColor,
+            description: channel.description,
+            isLive: channel.isLive,
+            number: channel.number,
+            sourceId: channel.sourceId ?? null,
+            logoUrl: channel.sourceLogoUrl ?? null,
+          });
+        });
+        setImportProgress({
+          done: Math.min(i + BATCH_SIZE, channelsToCreate.length),
+          total: channelsToCreate.length,
+        });
       }
 
+      setCatalogSnapshot(importedChannels);
       setImportResult({ created: totalCreated, skipped: totalSkipped });
       setStep("done");
-      toast.success(`Import complete: ${totalCreated} added, ${totalSkipped} skipped`);
+      toast.success(
+        `Import complete: ${totalCreated} added, ${totalSkipped} skipped`,
+      );
     } catch (err) {
       toast.error(
-        `Import failed: ${err instanceof Error ? err.message : "Unknown error"}`
+        `Import failed: ${err instanceof Error ? err.message : "Unknown error"}`,
       );
     } finally {
       setLoading(false);
     }
+  }
+
+  function downloadCatalogSnapshot() {
+    const snapshot = {
+      source: urlValue.trim() || "M3U upload",
+      generatedAt: new Date().toISOString(),
+      channels: catalogSnapshot,
+    };
+    const blob = new Blob([JSON.stringify(snapshot)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "iptv-channel-catalog.json";
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   // Group entries for preview
@@ -211,10 +279,14 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
               <span
                 className={cn(
                   "capitalize",
-                  step === s && "text-primary font-semibold"
+                  step === s && "text-primary font-semibold",
                 )}
               >
-                {s === "source" ? "1. Choose source" : s === "preview" ? "2. Preview" : "3. Done"}
+                {s === "source"
+                  ? "1. Choose source"
+                  : s === "preview"
+                    ? "2. Preview"
+                    : "3. Done"}
               </span>
             </div>
           ))}
@@ -235,7 +307,7 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
                 }}
                 className={cn(
                   "border-2 border-dashed border-border rounded-lg p-8 text-center",
-                  "cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-colors"
+                  "cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-colors",
                 )}
               >
                 <Upload className="w-8 h-8 mx-auto text-muted-foreground/40 mb-3" />
@@ -339,13 +411,15 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
                         <div
                           className={cn(
                             "w-7 h-7 rounded-md flex items-center justify-center text-[9px] font-bold text-white shrink-0",
-                            colorForGroup(entry.group)
+                            colorForGroup(entry.group),
                           )}
                         >
                           {getInitials(entry.name)}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-medium truncate">{entry.name}</p>
+                          <p className="text-xs font-medium truncate">
+                            {entry.name}
+                          </p>
                           <p className="text-[10px] text-muted-foreground truncate">
                             {entry.url}
                           </p>
@@ -365,7 +439,8 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
               </div>
 
               <p className="text-[11px] text-muted-foreground">
-                Groups will be created as categories. Channels with duplicate numbers will be skipped.
+                Groups will be created as categories. Channels with duplicate
+                numbers will be skipped.
               </p>
             </div>
           )}
@@ -393,6 +468,15 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
                   )}
                 </p>
               </div>
+              <Button
+                variant="secondary"
+                onClick={downloadCatalogSnapshot}
+                disabled={catalogSnapshot.length === 0}
+                className="gap-2"
+              >
+                <Download className="w-4 h-4" />
+                Download D1 catalog snapshot
+              </Button>
             </div>
           )}
         </div>
