@@ -10,6 +10,7 @@
 
 import type * as categories from "../categories.js";
 import type * as channels from "../channels.js";
+import type * as lib_admin from "../lib/admin.js";
 import type * as lib_channel_logo from "../lib/channel_logo.js";
 import type * as lib_program_rules from "../lib/program_rules.js";
 import type * as programAdmin from "../programAdmin.js";
@@ -27,6 +28,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   categories: typeof categories;
   channels: typeof channels;
+  "lib/admin": typeof lib_admin;
   "lib/channel_logo": typeof lib_channel_logo;
   "lib/program_rules": typeof lib_program_rules;
   programAdmin: typeof programAdmin;

@@ -1,6 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { withLogoUrl } from "./lib/channel_logo";
+import { requireAdmin } from "./lib/admin";
 
 // ─── Program schedule templates by category ───────────────────────────────────
 
@@ -193,6 +194,7 @@ export const getForTimeRange = query({
 export const seedPrograms = mutation({
   args: {},
   handler: async (ctx) => {
+    await requireAdmin(ctx);
     const existing = await ctx.db.query("programs").first();
     if (existing !== null) return { seeded: false };
 

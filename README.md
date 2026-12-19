@@ -112,3 +112,18 @@ contains public channel metadata and stream URLs; keep it out of source control.
 
 For a database with a different name, set `D1_DATABASE_NAME` when running the
 migration and import commands.
+
+## Admin access
+
+The `/admin` route and all channel, category, and program write mutations are
+restricted to the verified OIDC email configured in Convex. Set the
+`ADMIN_EMAIL` environment variable separately on each Convex deployment:
+
+```sh
+npx convex env set ADMIN_EMAIL 'your-verified-sign-in-email@example.com'
+```
+
+The server checks the signed-in identity's verified email; missing configuration
+or an unverified/mismatched email denies access. The admin page is also guarded
+in the browser, but the backend checks are authoritative and protect direct API
+calls as well.

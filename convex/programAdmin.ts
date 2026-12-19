@@ -4,6 +4,7 @@ import type { Id } from "./_generated/dataModel.d.ts";
 import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { MAX_PROGRAM_MS, normalizeProgramFields, type ProgramFields } from "./lib/program_rules";
+import { requireAdmin } from "./lib/admin";
 
 // Admin-side management of EPG programs (list, create, edit, delete)
 
@@ -16,12 +17,6 @@ const programFields = {
   endTime: v.string(),
 };
 
-async function requireSignedIn(ctx: MutationCtx) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) {
-    throw new ConvexError({ message: "Sign in to manage programs", code: "UNAUTHENTICATED" });
-  }
-}
 
 // Rejects a time slot that overlaps another program on the same channel
 async function assertNoOverlap(
@@ -107,7 +102,7 @@ export const list = query({
 export const create = mutation({
   args: programFields,
   handler: async (ctx, args) => {
-    await requireSignedIn(ctx);
+    await requireAdmin(ctx);
     const fields = await validate(ctx, args);
     return await ctx.db.insert("programs", { channelId: args.channelId, ...fields });
   },
@@ -116,7 +111,7 @@ export const create = mutation({
 export const update = mutation({
   args: { id: v.id("programs"), ...programFields },
   handler: async (ctx, args) => {
-    await requireSignedIn(ctx);
+    await requireAdmin(ctx);
     const { id, ...rest } = args;
     const existing = await ctx.db.get("programs", id);
     if (!existing) throw new ConvexError({ message: "Program not found", code: "NOT_FOUND" });
@@ -129,7 +124,7 @@ export const update = mutation({
 export const remove = mutation({
   args: { id: v.id("programs") },
   handler: async (ctx, args) => {
-    await requireSignedIn(ctx);
+    await requireAdmin(ctx);
     const existing = await ctx.db.get("programs", args.id);
     if (!existing) throw new ConvexError({ message: "Program not found", code: "NOT_FOUND" });
     await ctx.db.delete("programs", args.id);

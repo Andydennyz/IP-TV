@@ -1,10 +1,21 @@
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
 import { modules } from "./test.setup";
 
+const previousAdminEmail = process.env.ADMIN_EMAIL;
+
+afterEach(() => {
+  if (previousAdminEmail === undefined) {
+    delete process.env.ADMIN_EMAIL;
+  } else {
+    process.env.ADMIN_EMAIL = previousAdminEmail;
+  }
+});
+
 async function setup() {
+  process.env.ADMIN_EMAIL = "admin@example.com";
   const t = convexTest(schema, modules);
   const channelId = await t.run(async (ctx) => {
     const categoryId = await ctx.db.insert("categories", { name: "News", icon: "N", order: 0 });
@@ -18,7 +29,15 @@ async function setup() {
       number: 1,
     });
   });
-  return { t, admin: t.withIdentity({ name: "Admin" }), channelId };
+  return {
+    t,
+    admin: t.withIdentity({
+      name: "Admin",
+      email: "admin@example.com",
+      emailVerified: true,
+    }),
+    channelId,
+  };
 }
 
 const base = {
@@ -52,10 +71,10 @@ describe("programAdmin", () => {
     expect(res.page).toHaveLength(0);
   });
 
-  it("rejects signed-out callers", async () => {
+  it("rejects unauthenticated callers", async () => {
     const { t, channelId } = await setup();
     await expect(t.mutation(api.programAdmin.create, { channelId, ...base })).rejects.toThrow(
-      /Sign in/,
+      /Administrator access is required/,
     );
   });
 

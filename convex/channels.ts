@@ -1,9 +1,16 @@
-import { query, mutation } from "./_generated/server";
+import { internalMutation, query, mutation } from "./_generated/server";
 import { withLogoUrl } from "./lib/channel_logo";
-import { api } from "./_generated/api";
+import { internal } from "./_generated/api";
 import { v } from "convex/values";
 import { ConvexError } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
+import { isAdmin as checkIsAdmin, requireAdmin } from "./lib/admin";
+
+export const isAdmin = query({
+  args: {},
+  returns: v.boolean(),
+  handler: async (ctx) => await checkIsAdmin(ctx),
+});
 
 // Get channels paginated, sorted by channel number
 export const list = query({
@@ -60,13 +67,7 @@ export const getById = query({
 export const generateLogoUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) {
-      throw new ConvexError({
-        message: "Sign in to upload logos",
-        code: "UNAUTHENTICATED",
-      });
-    }
+    await requireAdmin(ctx);
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -84,6 +85,7 @@ export const create = mutation({
     logoImageId: v.optional(v.id("_storage")),
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const existing = await ctx.db
       .query("channels")
       .withIndex("by_number", (q) => q.eq("number", args.number))
@@ -113,6 +115,7 @@ export const update = mutation({
     logoImageId: v.optional(v.id("_storage")),
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const { id, ...fields } = args;
     const current = await ctx.db.get(id);
     if (!current) {
@@ -139,7 +142,7 @@ export const update = mutation({
 });
 
 // Internal: delete one batch of channels and schedule the next if needed
-export const removeAllBatch = mutation({
+export const removeAllBatch = internalMutation({
   args: { deletedSoFar: v.number() },
   handler: async (ctx, args): Promise<{ deleted: number; done: boolean }> => {
     const batch = await ctx.db.query("channels").take(200);
@@ -150,7 +153,7 @@ export const removeAllBatch = mutation({
     const deleted = args.deletedSoFar + batch.length;
     if (batch.length === 200) {
       // More channels remain — schedule the next batch immediately
-      await ctx.scheduler.runAfter(0, api.channels.removeAllBatch, {
+      await ctx.scheduler.runAfter(0, internal.channels.removeAllBatch, {
         deletedSoFar: deleted,
       });
     }
@@ -162,7 +165,8 @@ export const removeAllBatch = mutation({
 export const removeAll = mutation({
   args: {},
   handler: async (ctx): Promise<{ started: boolean }> => {
-    await ctx.scheduler.runAfter(0, api.channels.removeAllBatch, {
+    await requireAdmin(ctx);
+    await ctx.scheduler.runAfter(0, internal.channels.removeAllBatch, {
       deletedSoFar: 0,
     });
     return { started: true };
@@ -173,6 +177,7 @@ export const removeAll = mutation({
 export const remove = mutation({
   args: { id: v.id("channels") },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const channel = await ctx.db.get(args.id);
     if (channel?.logoImageId) await ctx.storage.delete(channel.logoImageId);
     await ctx.db.delete(args.id);
@@ -215,6 +220,7 @@ export const bulkCreate = mutation({
     ),
   }),
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     let created = 0;
     let skipped = 0;
     const channels = [];

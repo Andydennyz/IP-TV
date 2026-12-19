@@ -1,5 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
+import { requireAdmin } from "./lib/admin";
 
 export const getAll = query({
   args: {},
@@ -15,6 +16,7 @@ export const getAll = query({
 export const create = mutation({
   args: { name: v.string(), icon: v.string() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const name = args.name.trim();
     if (!name) throw new ConvexError({ message: "Name is required", code: "BAD_REQUEST" });
     const all = await ctx.db.query("categories").collect();
@@ -28,6 +30,7 @@ export const create = mutation({
 export const update = mutation({
   args: { id: v.id("categories"), name: v.string(), icon: v.string() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const name = args.name.trim();
     if (!name) throw new ConvexError({ message: "Name is required", code: "BAD_REQUEST" });
     const all = await ctx.db.query("categories").collect();
@@ -42,6 +45,7 @@ export const update = mutation({
 export const remove = mutation({
   args: { id: v.id("categories") },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     // Prevent deleting if channels are assigned
     const channels = await ctx.db
       .query("channels")
@@ -60,6 +64,7 @@ export const remove = mutation({
 export const reorder = mutation({
   args: { ids: v.array(v.id("categories")) },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     await Promise.all(
       args.ids.map((id, index) => ctx.db.patch(id, { order: index + 1 }))
     );
@@ -70,6 +75,7 @@ export const reorder = mutation({
 export const findOrCreate = mutation({
   args: { name: v.string(), icon: v.string() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const all = await ctx.db.query("categories").collect();
     const existing = all.find(
       (c) => c.name.toLowerCase() === args.name.toLowerCase()
