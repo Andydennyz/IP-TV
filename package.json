@@ -84,7 +84,7 @@
     "@types/react-dom": "^19.2.3",
     "@usehercules/eslint-plugin": "^1.0.40",
     "@usehercules/vite": "^1.0.40",
-    "@vitejs/plugin-react-swc": "^4.2.3",
+    "@vitejs/plugin-react": "^5.2.0",
     "convex-test": "0.0.54",
     "eslint": "^9.39.3",
     "eslint-plugin-react-hooks": "^5.2.0",
