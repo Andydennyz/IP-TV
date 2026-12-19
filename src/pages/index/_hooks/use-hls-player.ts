@@ -97,7 +97,6 @@ export function useHlsPlayer(
     if (!streamUrl) {
       video.removeAttribute("src");
       video.load();
-      setStatus("idle");
       return;
     }
 
@@ -306,5 +305,12 @@ export function useHlsPlayer(
     };
   }, [videoRef, streamUrl, attempt, applyQuality]);
 
-  return { status, options, quality, activeHeight, selectQuality, retry };
+  return {
+    status: streamUrl ? status : "idle",
+    options,
+    quality,
+    activeHeight,
+    selectQuality,
+    retry,
+  };
 }

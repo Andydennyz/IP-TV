@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useQuery, useMutation, usePaginatedQuery } from "convex/react";
+import { toast } from "sonner";
 import { api } from "@/convex/_generated/api.js";
 import type { ChannelWithLogo, ViewState } from "./index/_lib/types.ts";
 import {
@@ -59,7 +60,7 @@ export default function Index() {
     useUserSync();
 
   const [view, setView] = useState<ViewState>("all");
-  const [currentChannel, setCurrentChannel] = useState<Channel | null>(null);
+  const [selectedChannel, setSelectedChannel] = useState<Channel | null>(null);
   const [localFavorites, setLocalFavorites] = useState<string[]>(loadFavorites);
   const [localHistory, setLocalHistory] = useState<HistoryEntry[]>(loadHistory);
 
@@ -111,16 +112,25 @@ export default function Index() {
         .slice(0, 20);
 
       // Push to cloud
-      void setFavoritesMutation({ channelIds: mergedFavs });
+      const migrations: Promise<unknown>[] = [
+        setFavoritesMutation({ channelIds: mergedFavs }),
+      ];
       if (mergedHist.length > 0) {
-        void bulkAddHistoryMutation({ entries: mergedHist });
+        migrations.push(bulkAddHistoryMutation({ entries: mergedHist }));
       }
 
-      // Clear localStorage
-      clearLocalFavorites();
-      clearHistory();
-      setLocalFavorites([]);
-      setLocalHistory([]);
+      void Promise.all(migrations).then(
+        () => {
+          clearLocalFavorites();
+          clearHistory();
+          setLocalFavorites([]);
+          setLocalHistory([]);
+        },
+        (error: unknown) => {
+          console.error("Failed to sync local favorites and history", error);
+          toast.error("Could not sync your local favorites and history.");
+        },
+      );
     }
 
     if (!isAuthenticated) {
@@ -132,9 +142,22 @@ export default function Index() {
   const favorites = isAuthenticated ? (cloudFavorites ?? localFavorites) : localFavorites;
   const history = isAuthenticated ? (cloudHistory ?? localHistory) : localHistory;
 
+  const initialChannel = useMemo(() => {
+    if (selectedChannel || allChannels.length === 0) return null;
+    if (isAuthenticated && lastChannelId === undefined) return null;
+
+    const targetId = isAuthenticated ? lastChannelId : null;
+    return targetId
+      ? (allChannels.find((channel) => channel._id === targetId) ??
+          allChannels[0] ??
+          null)
+      : (allChannels[0] ?? null);
+  }, [allChannels, isAuthenticated, lastChannelId, selectedChannel]);
+  const currentChannel = selectedChannel ?? initialChannel;
+
   const selectChannel = useCallback(
     (channel: Channel) => {
-      setCurrentChannel(channel);
+      setSelectedChannel(channel);
       if (isAuthenticated) {
         void addToHistoryMutation({
           channelId: channel._id,
@@ -155,18 +178,12 @@ export default function Index() {
   // Auto-select channel on load: prefer lastChannelId from cloud/local, else first channel
   const autoSelectedRef = useRef(false);
   useEffect(() => {
-    if (autoSelectedRef.current || allChannels.length === 0 || currentChannel) return;
-
-    if (isAuthenticated && lastChannelId === undefined) return; // still loading
-
-    const targetId = isAuthenticated ? lastChannelId : null;
-    const target = targetId
-      ? (allChannels.find((ch) => ch._id === targetId) ?? allChannels[0])
-      : allChannels[0];
-
+    if (autoSelectedRef.current || selectedChannel || !initialChannel) return;
     autoSelectedRef.current = true;
-    selectChannel(target);
-  }, [allChannels, currentChannel, isAuthenticated, lastChannelId, selectChannel]);
+    if (isAuthenticated) {
+      void setLastChannelMutation({ channelId: initialChannel._id });
+    }
+  }, [initialChannel, isAuthenticated, selectedChannel, setLastChannelMutation]);
 
   const filteredChannels = useMemo(() => {
     const channels = allChannels ?? [];

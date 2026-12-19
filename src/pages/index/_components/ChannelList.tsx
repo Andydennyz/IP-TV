@@ -28,25 +28,21 @@ type Props = {
 // Highlights the query match inside text
 function HighlightMatch({ text, query }: { text: string; query: string }) {
   if (!query.trim()) return <>{text}</>;
-  try {
-    const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const parts = text.split(new RegExp(`(${escaped})`, "gi"));
-    return (
-      <>
-        {parts.map((part, i) =>
-          part.toLowerCase() === query.toLowerCase() ? (
-            <mark key={i} className="bg-primary/25 text-primary not-italic rounded-sm">
-              {part}
-            </mark>
-          ) : (
-            <span key={i}>{part}</span>
-          )
-        )}
-      </>
-    );
-  } catch {
-    return <>{text}</>;
-  }
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parts = text.split(new RegExp(`(${escaped})`, "gi"));
+  return (
+    <>
+      {parts.map((part, i) =>
+        part.toLowerCase() === query.toLowerCase() ? (
+          <mark key={i} className="bg-primary/25 text-primary not-italic rounded-sm">
+            {part}
+          </mark>
+        ) : (
+          <span key={i}>{part}</span>
+        )
+      )}
+    </>
+  );
 }
 
 type SortOrder = "number" | "name";
@@ -60,28 +56,24 @@ export default function ChannelList({
   isLoading,
   view,
 }: Props) {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedQuery] = useDebounce(searchQuery, 180);
-  const [liveOnly, setLiveOnly] = useState(false);
+  const [searchState, setSearchState] = useState({ view, query: "" });
+  const searchQuery = searchState.view === view ? searchState.query : "";
+  const [debouncedSearch] = useDebounce(searchState, 180);
+  const debouncedQuery =
+    searchState.view === view && debouncedSearch.view === view
+      ? debouncedSearch.query
+      : "";
+  const [liveOnlyState, setLiveOnlyState] = useState({ view, enabled: false });
+  const liveOnly = liveOnlyState.view === view && liveOnlyState.enabled;
   const [sortOrder, setSortOrder] = useState<SortOrder>("number");
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-
-  // Clear search whenever the view (category / favorites / all) changes
-  useEffect(() => {
-    setSearchQuery("");
-  }, [view]);
 
   // Auto-scroll the active channel into view (after keyboard nav)
   useEffect(() => {
     const el = listRef.current?.querySelector<HTMLElement>('[data-active="true"]');
     el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [currentChannel?._id]);
-
-  // Reset live-only filter when view changes
-  useEffect(() => {
-    setLiveOnly(false);
-  }, [view]);
 
   // Filter by debounced query, live-only toggle, then sort
   const displayChannels = (() => {
@@ -119,7 +111,7 @@ export default function ChannelList({
       if (inOtherInput) return;
 
       if (e.key === "Escape") {
-        setSearchQuery("");
+        setSearchState({ view, query: "" });
         searchRef.current?.blur();
         return;
       }
@@ -143,7 +135,7 @@ export default function ChannelList({
         }
       }
     },
-    [displayChannels, currentChannel, onSelectChannel]
+    [displayChannels, currentChannel, onSelectChannel, view]
   );
 
   useEffect(() => {
@@ -185,7 +177,7 @@ export default function ChannelList({
               ref={searchRef}
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => setSearchState({ view, query: e.target.value })}
               placeholder="Filter this list…"
               className={cn(
                 "w-full bg-muted/50 text-foreground text-[13px]",
@@ -199,7 +191,7 @@ export default function ChannelList({
             {searchQuery && (
               <button
                 onClick={() => {
-                  setSearchQuery("");
+                  setSearchState({ view, query: "" });
                   searchRef.current?.focus();
                 }}
                 className="absolute right-2 text-muted-foreground/40 hover:text-foreground transition-colors"
@@ -216,7 +208,12 @@ export default function ChannelList({
         <div className="px-3 py-2 border-b border-border/50 flex items-center gap-1.5 shrink-0">
           {/* Live Only chip */}
           <button
-            onClick={() => setLiveOnly((v) => !v)}
+            onClick={() =>
+              setLiveOnlyState((previous) => ({
+                view,
+                enabled: !(previous.view === view && previous.enabled),
+              }))
+            }
             className={cn(
               "flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full border transition-all duration-150 cursor-pointer",
               liveOnly

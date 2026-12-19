@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api.js";
 import type { Doc } from "@/convex/_generated/dataModel.d.ts";
@@ -27,7 +28,18 @@ function formatTime(iso: string): string {
 function ProgressBar({ startTime, endTime }: { startTime: string; endTime: string }) {
   const start = new Date(startTime).getTime();
   const end = new Date(endTime).getTime();
-  const now = Date.now();
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    let interval: number | undefined;
+    const frame = window.requestAnimationFrame(() => {
+      setNow(Date.now());
+      interval = window.setInterval(() => setNow(Date.now()), 60_000);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      if (interval !== undefined) window.clearInterval(interval);
+    };
+  }, []);
   const pct = Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100));
   const remaining = Math.max(0, Math.round((end - now) / 60000));
 
@@ -40,7 +52,7 @@ function ProgressBar({ startTime, endTime }: { startTime: string; endTime: strin
         />
       </div>
       <p className="text-[10px] text-muted-foreground/50 tabular-nums">
-        {remaining > 0 ? `${remaining} min remaining` : "Ending soon"}
+        {now === 0 ? "" : remaining > 0 ? `${remaining} min remaining` : "Ending soon"}
       </p>
     </div>
   );
