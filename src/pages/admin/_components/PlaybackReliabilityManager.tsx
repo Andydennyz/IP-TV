@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
+import { apiUrl } from "@/lib/api-url.ts";
 
 type ReliabilityChannel = {
   channelId: string;
@@ -92,7 +93,7 @@ export default function PlaybackReliabilityManager() {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/playback-metrics", {
+      const response = await fetch(apiUrl("/api/playback-metrics"), {
         cache: "no-store",
       });
       if (!response.ok) {

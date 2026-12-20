@@ -82,6 +82,16 @@ Function at `/api/channels`. Local Vite development continues to use Convex.
 The D1 rows retain the Convex channel and category IDs so existing favorites,
 history, and guide references continue to work.
 
+### Capacitor Android
+
+The bundled Android app requests Pages APIs from
+`https://ip-tv-42j.pages.dev`; web builds continue using same-origin `/api/...`
+routes. Pages Functions allow the Capacitor Android WebView origin
+(`https://localhost`) for these API requests. After changing frontend code, run
+`npm run build` and `npx cap sync android` before rebuilding the app in Android
+Studio. Convex continues to provide authentication, categories, and user data;
+the production channel catalog remains served by D1.
+
 ### Initial setup
 
 1. Create a D1 database in Cloudflare and note its **database name**.

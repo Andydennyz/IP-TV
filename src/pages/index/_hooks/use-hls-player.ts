@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import Hls from "hls.js";
 import { toast } from "sonner";
+import { apiUrl } from "@/lib/api-url.ts";
 import {
   buildQualityOptions,
   loadQualityPref,
@@ -134,7 +135,7 @@ export function useHlsPlayer(
         bufferingCount: metrics.bufferingCount,
         httpErrorCount: metrics.httpErrorCount,
       };
-      void fetch("/api/playback-metrics", {
+      void fetch(apiUrl("/api/playback-metrics"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(report),

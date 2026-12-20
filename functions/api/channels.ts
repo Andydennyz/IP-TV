@@ -1,3 +1,5 @@
+import { capacitorCorsHeaders } from "../_shared/cors";
+
 interface CatalogRow {
   id: string;
   categoryId: string;
@@ -36,7 +38,12 @@ export async function onRequestGet({
     if (!activeCatalog) {
       return Response.json(
         { error: "The D1 channel catalog has not been imported yet." },
-        { status: 503, headers: { "Cache-Control": "no-store" } },
+        {
+          status: 503,
+          headers: capacitorCorsHeaders({
+            "Cache-Control": "no-store",
+          }),
+        },
       );
     }
 
@@ -62,9 +69,9 @@ export async function onRequestGet({
     return Response.json(
       { channels: results },
       {
-        headers: {
+        headers: capacitorCorsHeaders({
           "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
-        },
+        }),
       },
     );
   } catch (error) {
@@ -78,12 +85,22 @@ export async function onRequestGet({
           error:
             "The D1 catalog schema is missing. Run the D1 migration against the database bound as DB, then import the channel catalog.",
         },
-        { status: 503, headers: { "Cache-Control": "no-store" } },
+        {
+          status: 503,
+          headers: capacitorCorsHeaders({
+            "Cache-Control": "no-store",
+          }),
+        },
       );
     }
     return Response.json(
       { error: "Unable to load the channel catalog." },
-      { status: 503, headers: { "Cache-Control": "no-store" } },
+      {
+        status: 503,
+        headers: capacitorCorsHeaders({
+          "Cache-Control": "no-store",
+        }),
+      },
     );
   }
 }

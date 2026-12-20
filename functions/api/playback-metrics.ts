@@ -1,3 +1,8 @@
+import {
+  capacitorCorsHeaders,
+  isCapacitorAndroidOrigin,
+} from "../_shared/cors";
+
 interface D1Statement {
   first<T>(): Promise<T | null>;
   all<T>(): Promise<{ results: T[] }>;
@@ -51,7 +56,13 @@ const RETENTION_DAYS = 90;
 let lastPrunedAt = 0;
 
 function jsonError(message: string, status: number): Response {
-  return Response.json({ error: message }, { status, headers: JSON_HEADERS });
+  return Response.json(
+    { error: message },
+    {
+      status,
+      headers: capacitorCorsHeaders(JSON_HEADERS),
+    },
+  );
 }
 
 function isBoundedInteger(value: unknown, maximum: number): value is number {
@@ -151,7 +162,10 @@ export async function onRequestGet({
         LIMIT 100`,
     ).all<ReliabilityRow>();
 
-    return Response.json({ channels: results }, { headers: JSON_HEADERS });
+    return Response.json(
+      { channels: results },
+      { headers: capacitorCorsHeaders(JSON_HEADERS) },
+    );
   } catch (error) {
     console.error("Failed to load playback reliability metrics from D1", error);
     if (
@@ -167,12 +181,29 @@ export async function onRequestGet({
   }
 }
 
+export function onRequestOptions({
+  request,
+}: Pick<PagesFunctionContext, "request">): Response {
+  return new Response(null, {
+    status: 204,
+    headers: capacitorCorsHeaders({
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Max-Age": "86400",
+    }),
+  });
+}
+
 export async function onRequestPost({
   env,
   request,
 }: PagesFunctionContext): Promise<Response> {
   const origin = request.headers.get("origin");
-  if (!origin || origin !== new URL(request.url).origin) {
+  if (
+    !origin ||
+    (origin !== new URL(request.url).origin &&
+      !isCapacitorAndroidOrigin(origin))
+  ) {
     return jsonError("Playback reports must come from this site.", 403);
   }
   if (!request.headers.get("content-type")?.includes("application/json")) {
@@ -279,7 +310,10 @@ export async function onRequestPost({
       )
       .run();
 
-    return new Response(null, { status: 204 });
+    return new Response(null, {
+      status: 204,
+      headers: capacitorCorsHeaders(),
+    });
   } catch (error) {
     console.error("Failed to store playback reliability metrics in D1", error);
     if (

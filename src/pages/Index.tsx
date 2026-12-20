@@ -18,6 +18,7 @@ import {
   writeCachedCatalog,
 } from "./index/_lib/channel-catalog-cache.ts";
 import { useUserSync } from "@/hooks/use-user-sync.ts";
+import { apiUrl } from "@/lib/api-url.ts";
 import Sidebar from "./index/_components/Sidebar.tsx";
 import MobileNav from "./index/_components/MobileNav.tsx";
 import ChannelList from "./index/_components/ChannelList.tsx";
@@ -114,7 +115,7 @@ export default function Index() {
 
     const refreshCatalog = async () => {
       try {
-        const response = await fetch("/api/channels", {
+        const response = await fetch(apiUrl("/api/channels"), {
           signal: controller.signal,
         });
         if (!response.ok) {

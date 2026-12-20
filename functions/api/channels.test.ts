@@ -76,4 +76,22 @@ describe("GET /api/channels", () => {
         "The D1 catalog schema is missing. Run the D1 migration against the database bound as DB, then import the channel catalog.",
     });
   });
+
+  it("allows the bundled Android app to read the catalog", async () => {
+    const metadata = makeStatement({ value: "catalog-1" });
+    const catalog = makeStatement(null, []);
+    const DB = {
+      prepare: vi.fn((sql: string) =>
+        sql.includes("catalog_metadata") ? metadata : catalog,
+      ),
+    };
+
+    const response = await onRequestGet({ env: { DB } });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(
+      "https://localhost",
+    );
+    expect(await response.json()).toEqual({ channels: [] });
+  });
 });
