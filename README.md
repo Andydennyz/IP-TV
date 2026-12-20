@@ -92,6 +92,12 @@ routes. Pages Functions allow the Capacitor Android WebView origin
 Studio. Convex continues to provide authentication, categories, and user data;
 the production channel catalog remains served by D1.
 
+For Android sign-in and sign-out, register
+`com.mediadocktv.iptv://auth/callback` as a custom redirect URI in the Hercules
+OIDC client. The app receives that deep link and completes the callback inside
+its WebView. Do not use `https://localhost/auth/callback` for the external
+browser return; that URL points to the phone itself, where no server is running.
+
 ### Initial setup
 
 1. Create a D1 database in Cloudflare and note its **database name**.
