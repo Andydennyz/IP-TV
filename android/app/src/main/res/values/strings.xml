@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Media-Dock TV</string>
+    <string name="title_activity_main">Media-Dock TV</string>
+    <string name="package_name">com.mediadocktv.iptv</string>
+    <string name="custom_url_scheme">com.mediadocktv.iptv</string>
+</resources>
