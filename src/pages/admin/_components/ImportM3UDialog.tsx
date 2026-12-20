@@ -182,7 +182,6 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
         logoColor: colorForGroup(entry.group),
         description: entry.group,
         isLive: true,
-        number: 10000 + i + 1,
         ...(entry.tvgId ? { sourceId: entry.tvgId } : {}),
         ...(entry.tvgLogo ? { sourceLogoUrl: entry.tvgLogo } : {}),
       }));
@@ -192,12 +191,15 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
       let totalCreated = 0;
       let totalSkipped = 0;
       const importedChannels: CatalogSnapshotChannel[] = [];
+      const includedChannelIds = new Set<string>();
       for (let i = 0; i < channelsToCreate.length; i += BATCH_SIZE) {
         const batch = channelsToCreate.slice(i, i + BATCH_SIZE);
         const result = await bulkCreate({ channels: batch });
         totalCreated += result.created;
         totalSkipped += result.skipped;
         result.channels.forEach((channel, batchIndex) => {
+          if (includedChannelIds.has(channel._id)) return;
+          includedChannelIds.add(channel._id);
           const entry = entries[i + batchIndex];
           if (!entry) return;
           importedChannels.push({
@@ -439,8 +441,9 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
               </div>
 
               <p className="text-[11px] text-muted-foreground">
-                Groups will be created as categories. Channels with duplicate
-                numbers will be skipped.
+                Groups will be created as categories. Existing stream URLs are
+                skipped; new channels are assigned numbers after the current
+                highest channel.
               </p>
             </div>
           )}
@@ -462,7 +465,7 @@ export default function ImportM3UDialog({ open, onOpenChange }: Props) {
                     <>
                       ,{" "}
                       <span className="text-muted-foreground">
-                        {importResult.skipped} skipped (duplicate numbers)
+                        {importResult.skipped} already in the catalog
                       </span>
                     </>
                   )}

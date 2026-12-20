@@ -69,6 +69,18 @@ export async function onRequestGet({
     );
   } catch (error) {
     console.error("Failed to load the channel catalog from D1", error);
+    if (
+      error instanceof Error &&
+      error.message.toLowerCase().includes("no such table")
+    ) {
+      return Response.json(
+        {
+          error:
+            "The D1 catalog schema is missing. Run the D1 migration against the database bound as DB, then import the channel catalog.",
+        },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     return Response.json(
       { error: "Unable to load the channel catalog." },
       { status: 503, headers: { "Cache-Control": "no-store" } },

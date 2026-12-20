@@ -195,7 +195,6 @@ export const bulkCreate = mutation({
         logoColor: v.string(),
         description: v.string(),
         isLive: v.boolean(),
-        number: v.number(),
         sourceId: v.optional(v.string()),
         sourceLogoUrl: v.optional(v.string()),
       }),
@@ -224,10 +223,17 @@ export const bulkCreate = mutation({
     let created = 0;
     let skipped = 0;
     const channels = [];
+    const lastChannel = await ctx.db
+      .query("channels")
+      .withIndex("by_number")
+      .order("desc")
+      .first();
+    let nextNumber = Math.max(10000, lastChannel?.number ?? 0) + 1;
+
     for (const ch of args.channels) {
       const existing = await ctx.db
         .query("channels")
-        .withIndex("by_number", (q) => q.eq("number", ch.number))
+        .withIndex("by_stream_url", (q) => q.eq("streamUrl", ch.streamUrl))
         .first();
       if (existing) {
         skipped++;
@@ -244,8 +250,9 @@ export const bulkCreate = mutation({
           sourceLogoUrl: existing.sourceLogoUrl,
         });
       } else {
-        const _id = await ctx.db.insert("channels", ch);
-        channels.push({ _id, ...ch });
+        const number = nextNumber++;
+        const _id = await ctx.db.insert("channels", { ...ch, number });
+        channels.push({ _id, ...ch, number });
         created++;
       }
     }

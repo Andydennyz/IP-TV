@@ -60,4 +60,20 @@ describe("GET /api/channels", () => {
     });
     expect(DB.prepare).toHaveBeenCalledTimes(1);
   });
+
+  it("explains when the D1 schema migration has not been applied", async () => {
+    const DB = {
+      prepare: vi.fn(() => {
+        throw new Error("no such table: catalog_metadata");
+      }),
+    };
+
+    const response = await onRequestGet({ env: { DB } });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error:
+        "The D1 catalog schema is missing. Run the D1 migration against the database bound as DB, then import the channel catalog.",
+    });
+  });
 });

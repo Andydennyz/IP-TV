@@ -84,34 +84,70 @@ history, and guide references continue to work.
 
 ### Initial setup
 
-1. Create a D1 database named `iptv-channels` in Cloudflare.
+1. Create a D1 database in Cloudflare and note its **database name**.
 2. In the Pages project, add a D1 binding named `DB` pointing to that database.
    Configure the binding in both production and preview environments, then
-   redeploy.
-3. Authenticate Wrangler and apply the schema:
+   redeploy. The binding name (`DB`) is not the database name used by Wrangler.
+3. Authenticate Wrangler, set the database name to the exact name shown in
+   Cloudflare, and apply the schema. For example, if the database is named
+   `db1`, run these commands in the same PowerShell window:
 
-   ```sh
+   ```powershell
    npx wrangler login
+   $env:D1_DATABASE_NAME = "db1"
    npm run d1:migrate
    ```
 
 4. In the app's channel manager, import
    `https://iptv-org.github.io/iptv/index.category.m3u` into Convex. When the
-   import completes, download the D1 catalog snapshot.
+   import completes, download the D1 catalog snapshot. This step creates the
+   JSON file; importing into Convex alone does not populate D1.
 5. From the project root, copy the downloaded JSON file into the project
-   directory and import it:
+   directory, set the same database name if you opened a new PowerShell window,
+   and import it:
 
-   ```sh
+   ```powershell
+   $env:D1_DATABASE_NAME = "db1"
    npm run d1:import -- ./iptv-channel-catalog.json
    ```
 
-The import uses a versioned catalog ID and only switches the active catalog
-after all rows have been written. Re-import the M3U into Convex and repeat the
-snapshot import whenever you want to refresh D1. The downloaded snapshot
-contains public channel metadata and stream URLs; keep it out of source control.
+The import uses a versioned catalog ID, copies the active catalog into it, adds
+new channel records, then switches the active catalog only after all rows are
+written. Existing channel IDs and rows are preserved. In the Admin page, import
+each additional playlist separately and download its snapshot; run `d1:import`
+for each snapshot. For example, to add the Kenya and Africa playlists:
 
-For a database with a different name, set `D1_DATABASE_NAME` when running the
-migration and import commands.
+1. Import `https://iptv-org.github.io/iptv/countries/ke.m3u` in Admin and
+   download its snapshot.
+2. Move the downloaded snapshot to a unique filename, then import it into D1:
+
+   ```powershell
+   $env:D1_DATABASE_NAME = "db1"
+   Move-Item "$env:USERPROFILE\Downloads\iptv-channel-catalog.json" ".\kenya-channel-catalog.json"
+   npm run d1:import -- .\kenya-channel-catalog.json
+   ```
+
+3. Import `https://iptv-org.github.io/iptv/regions/afr.m3u` in Admin and
+   download its snapshot.
+4. Move and import the second snapshot:
+
+   ```powershell
+   Move-Item "$env:USERPROFILE\Downloads\iptv-channel-catalog.json" ".\africa-channel-catalog.json"
+   npm run d1:import -- .\africa-channel-catalog.json
+   ```
+
+The importer skips channel IDs already in the active catalog, so importing
+overlapping playlists does not replace existing entries. Convex also detects
+exact duplicate stream URLs and assigns each new channel a number after the
+current highest channel number. The `by_stream_url` Convex index is required
+for this behavior; deploy the updated Convex functions/schema before importing
+additional playlists. Do not rerun `d1:migrate` unless a new migration is
+provided. Confirm D1 shows the `channels` and `catalog_metadata` tables and
+nonzero rows after importing. The downloaded snapshot contains public channel
+metadata and stream URLs; keep it out of source control.
+
+Set `D1_DATABASE_NAME` to the same database name for both migration and import;
+otherwise Wrangler may target a different database from the one bound to Pages.
 
 ## Admin access
 

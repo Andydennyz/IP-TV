@@ -97,6 +97,24 @@ try {
   await writeFile(migrationFile, await readFile(migrationPath, "utf8"));
   executeFile(migrationFile);
 
+  const copyFile = path.join(tempDir, "copy-active-catalog.sql");
+  await writeFile(
+    copyFile,
+    `INSERT INTO channels (
+      catalog_id, id, category_id, category_name, name, stream_url,
+      logo_color, description, is_live, number, source_id, logo_url
+    )
+    SELECT
+      ${sqlValue(catalogId)}, id, category_id, category_name, name, stream_url,
+      logo_color, description, is_live, number, source_id, logo_url
+    FROM channels
+    WHERE catalog_id = (
+      SELECT value FROM catalog_metadata WHERE key = 'active_catalog_id'
+    );`,
+  );
+  executeFile(copyFile);
+  console.log("Copied the active catalog into the new catalog version.");
+
   for (let offset = 0; offset < snapshot.channels.length; offset += batchSize) {
     const batch = snapshot.channels.slice(offset, offset + batchSize);
     const values = batch.map((channel) =>
@@ -120,7 +138,8 @@ try {
     const sql = `INSERT INTO channels (
       catalog_id, id, category_id, category_name, name, stream_url,
       logo_color, description, is_live, number, source_id, logo_url
-    ) VALUES ${values.map((row) => `(${row})`).join(", ")};`;
+    ) VALUES ${values.map((row) => `(${row})`).join(", ")}
+    ON CONFLICT(catalog_id, id) DO NOTHING;`;
     const batchFile = path.join(tempDir, `batch-${offset}.sql`);
     await writeFile(batchFile, sql);
     executeFile(batchFile);
@@ -134,13 +153,20 @@ try {
     activateFile,
     `INSERT INTO catalog_metadata (key, value)
 VALUES ('active_catalog_id', ${sqlValue(catalogId)})
-ON CONFLICT(key) DO UPDATE SET value = excluded.value;
-DELETE FROM channels WHERE catalog_id <> ${sqlValue(catalogId)};`,
+ON CONFLICT(key) DO UPDATE SET value = excluded.value;`,
   );
   executeFile(activateFile);
   console.log(
-    `Activated catalog ${catalogId} with ${snapshot.channels.length} channels.`,
+    `Activated merged catalog ${catalogId} with existing channels preserved and ${snapshot.channels.length} imported channel records.`,
   );
+
+  const cleanupFile = path.join(tempDir, "cleanup-old-catalogs.sql");
+  await writeFile(
+    cleanupFile,
+    `DELETE FROM channels WHERE catalog_id <> ${sqlValue(catalogId)};`,
+  );
+  executeFile(cleanupFile);
+  console.log("Removed superseded catalog versions.");
 } finally {
   await rm(tempDir, { recursive: true, force: true });
 }

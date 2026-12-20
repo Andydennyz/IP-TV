@@ -29,6 +29,7 @@ export default defineSchema({
   })
     .index("by_category", ["categoryId"])
     .index("by_number", ["number"])
+    .index("by_stream_url", ["streamUrl"])
     .searchIndex("search_name", { searchField: "name" }),
 
   userFavorites: defineTable({
