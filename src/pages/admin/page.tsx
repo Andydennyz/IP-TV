@@ -53,6 +53,7 @@ import ChannelLogo from "../index/_components/ChannelLogo.tsx";
 import type { ChannelWithLogo } from "../index/_lib/types.ts";
 import CategoriesManager from "./_components/CategoriesManager.tsx";
 import ProgramsManager from "./_components/ProgramsManager.tsx";
+import PlaybackReliabilityManager from "./_components/PlaybackReliabilityManager.tsx";
 
 type Channel = ChannelWithLogo;
 
@@ -60,6 +61,7 @@ const ADMIN_TABS = [
   { id: "channels", label: "Channels" },
   { id: "categories", label: "Categories" },
   { id: "programs", label: "Programs" },
+  { id: "reliability", label: "Reliability" },
 ] as const;
 type AdminTab = (typeof ADMIN_TABS)[number]["id"];
 
@@ -343,6 +345,7 @@ export default function AdminPage() {
       <main className="p-6">
         {activeTab === "categories" && <CategoriesManager />}
         {activeTab === "programs" && <ProgramsManager />}
+        {activeTab === "reliability" && <PlaybackReliabilityManager />}
         {activeTab === "channels" && (<>
         <div className="rounded-lg border border-border overflow-hidden">
           {/* Table header */}

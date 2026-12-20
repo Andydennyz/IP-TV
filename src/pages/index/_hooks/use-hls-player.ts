@@ -12,8 +12,12 @@ import {
 
 export type PlayerStatus = "idle" | "connecting" | "playing" | "buffering" | "error";
 
-const MAX_NETWORK_RETRIES = 6;
+const MAX_STARTUP_RETRIES = 1;
+const MAX_PLAYBACK_RETRIES = 6;
 const MAX_RETRY_DELAY_MS = 8_000;
+const STARTUP_TIMEOUT_MS = 25_000;
+const MAX_METRIC_DURATION_MS = 300_000;
+const MAX_METRIC_SEGMENTS = 10_000;
 const STALL_WINDOW_MS = 45_000;
 const STALLS_BEFORE_STEP_DOWN = 3;
 const WATCHDOG_INTERVAL_MS = 2_000;
@@ -50,7 +54,8 @@ const loadPolicy = (
  */
 export function useHlsPlayer(
   videoRef: RefObject<HTMLVideoElement | null>,
-  streamUrl: string | null
+  streamUrl: string | null,
+  channelId: string | null,
 ) {
   const hlsRef = useRef<Hls | null>(null);
   const optionsRef = useRef<QualityOption[]>([]);
@@ -103,26 +108,97 @@ export function useHlsPlayer(
     setStatus("connecting");
 
     const cleanups: Array<() => void> = [];
+    const startedAt = performance.now();
+    const metrics = {
+      manifestResponseMs: null as number | null,
+      firstFrameMs: null as number | null,
+      segmentLoadMsTotal: 0,
+      segmentCount: 0,
+      bufferingCount: 0,
+      httpErrorCount: 0,
+    };
+    let hasPlayableData = false;
+    let metricsSent = false;
+    const sendMetrics = (force = false) => {
+      if (metricsSent || (!force && metrics.firstFrameMs === null)) return;
+      metricsSent = true;
+      if (import.meta.env.DEV || !channelId) return;
+
+      const report = {
+        channelId,
+        success: metrics.firstFrameMs !== null,
+        manifestResponseMs: metrics.manifestResponseMs,
+        firstFrameMs: metrics.firstFrameMs,
+        segmentLoadMsTotal: metrics.segmentLoadMsTotal,
+        segmentCount: metrics.segmentCount,
+        bufferingCount: metrics.bufferingCount,
+        httpErrorCount: metrics.httpErrorCount,
+      };
+      void fetch("/api/playback-metrics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(report),
+        keepalive: true,
+      })
+        .then((response) => {
+          if (!response.ok) {
+            console.warn("Playback metrics were not accepted", response.status);
+          }
+        })
+        .catch((error: unknown) => {
+          console.warn("Could not submit playback metrics", error);
+        });
+    };
+    const recordFirstFrame = () => {
+      if (metrics.firstFrameMs === null) {
+        metrics.firstFrameMs = Math.min(
+          MAX_METRIC_DURATION_MS,
+          Math.max(0, Math.round(performance.now() - startedAt)),
+        );
+      }
+      setStatus("playing");
+    };
     const listen = (target: EventTarget, type: string, handler: EventListener) => {
       target.addEventListener(type, handler);
       cleanups.push(() => target.removeEventListener(type, handler));
     };
     const markBuffering = () => setStatus((s) => (s === "connecting" ? s : "buffering"));
 
-    listen(video, "playing", () => setStatus("playing"));
-    listen(video, "canplay", () => setStatus("playing"));
-    listen(video, "waiting", markBuffering);
+    listen(video, "playing", recordFirstFrame);
+    listen(video, "canplay", () => {
+      hasPlayableData = true;
+      setStatus("playing");
+    });
+    listen(video, "waiting", () => {
+      metrics.bufferingCount = Math.min(1_000, metrics.bufferingCount + 1);
+      markBuffering();
+    });
+    listen(window, "pagehide", () => sendMetrics());
 
+    let nativeStartupTimer: ReturnType<typeof setTimeout> | null = null;
     // Safari plays HLS natively: no quality control, but still report state.
     if (!Hls.isSupported()) {
       if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        nativeStartupTimer = setTimeout(() => {
+          if (!hasPlayableData) {
+            setStatus("error");
+            sendMetrics(true);
+          }
+        }, STARTUP_TIMEOUT_MS);
         video.src = streamUrl;
         listen(video, "loadedmetadata", () => void video.play().catch(() => {}));
-        listen(video, "error", () => setStatus("error"));
+        listen(video, "error", () => {
+          if (nativeStartupTimer) clearTimeout(nativeStartupTimer);
+          setStatus("error");
+          sendMetrics(true);
+        });
       } else {
         setStatus("error");
+        sendMetrics(true);
       }
       return () => {
+        sendMetrics();
+        if (nativeStartupTimer) clearTimeout(nativeStartupTimer);
         cleanups.forEach((fn) => fn());
         video.removeAttribute("src");
         video.load();
@@ -146,10 +222,9 @@ export function useHlsPlayer(
       abrEwmaDefaultEstimate: 2_500_000,
       abrBandWidthFactor: 0.8,
       abrBandWidthUpFactor: 0.6,
-      // Generous timeouts with exponential backoff before a load counts as failed
-      fragLoadPolicy: loadPolicy(10_000, 40_000, 4, 6),
-      playlistLoadPolicy: loadPolicy(8_000, 20_000, 4, 5),
-      manifestLoadPolicy: loadPolicy(10_000, 20_000, 3, 4),
+      fragLoadPolicy: loadPolicy(8_000, 20_000, 1, 2),
+      playlistLoadPolicy: loadPolicy(6_000, 12_000, 0, 1),
+      manifestLoadPolicy: loadPolicy(5_000, 10_000, 0, 0),
     });
     hlsRef.current = hls;
 
@@ -159,11 +234,16 @@ export function useHlsPlayer(
     let lastMediaErrorAt = 0;
     let stallTimes: number[] = [];
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let startupTimer: ReturnType<typeof setTimeout> | null = null;
 
     const fail = () => {
+      if (failed) return;
       failed = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (startupTimer) clearTimeout(startupTimer);
       hls.stopLoad();
       setStatus("error");
+      sendMetrics(true);
     };
 
     const reloadSource = () => {
@@ -201,13 +281,20 @@ export function useHlsPlayer(
     };
 
     const recoverNetwork = (details: string) => {
-      if (networkRetries >= MAX_NETWORK_RETRIES) {
+      const retryLimit =
+        metrics.firstFrameMs === null
+          ? MAX_STARTUP_RETRIES
+          : MAX_PLAYBACK_RETRIES;
+      if (networkRetries >= retryLimit) {
         fail();
         return;
       }
       networkRetries += 1;
       markBuffering();
-      const delay = Math.min(1000 * 2 ** (networkRetries - 1), MAX_RETRY_DELAY_MS);
+      const delay =
+        metrics.firstFrameMs === null
+          ? 500
+          : Math.min(1000 * 2 ** (networkRetries - 1), MAX_RETRY_DELAY_MS);
       const manifestFailed =
         details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR ||
         details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT;
@@ -230,6 +317,16 @@ export function useHlsPlayer(
       hls.recoverMediaError();
     };
 
+    hls.on(Hls.Events.MANIFEST_LOADED, (_event, data) => {
+      const responseTime = data.stats.loading.end - data.stats.loading.start;
+      if (Number.isFinite(responseTime) && responseTime >= 0) {
+        metrics.manifestResponseMs = Math.min(
+          MAX_METRIC_DURATION_MS,
+          Math.round(responseTime),
+        );
+      }
+    });
+
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
       const built = buildQualityOptions(hls.levels);
       optionsRef.current = built;
@@ -243,11 +340,31 @@ export function useHlsPlayer(
       setActiveHeight(height > 0 ? height : null);
     });
 
-    hls.on(Hls.Events.FRAG_LOADED, () => {
+    hls.on(Hls.Events.FRAG_LOADED, (_event, data) => {
       networkRetries = 0;
+      const loading = data.frag.stats.loading;
+      const duration = loading.end - loading.start;
+      if (
+        data.frag.type === "main" &&
+        data.frag.sn !== "initSegment" &&
+        Number.isFinite(duration) &&
+        duration >= 0 &&
+        duration <= MAX_METRIC_DURATION_MS &&
+        metrics.segmentCount < MAX_METRIC_SEGMENTS &&
+        metrics.segmentLoadMsTotal + duration <= MAX_METRIC_DURATION_MS * 10
+      ) {
+        metrics.segmentLoadMsTotal += Math.round(duration);
+        metrics.segmentCount += 1;
+      }
     });
 
     hls.on(Hls.Events.ERROR, (_event, data) => {
+      if (
+        typeof data.response?.code === "number" &&
+        data.response.code >= 400
+      ) {
+        metrics.httpErrorCount = Math.min(1_000, metrics.httpErrorCount + 1);
+      }
       if (data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR) {
         registerStall();
         return;
@@ -257,6 +374,10 @@ export function useHlsPlayer(
       else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) recoverMedia();
       else fail();
     });
+
+    startupTimer = setTimeout(() => {
+      if (!failed && !hasPlayableData) fail();
+    }, STARTUP_TIMEOUT_MS);
 
     // Watchdog: escalate gently when playback is frozen but nothing reported an error.
     let lastTime = -1;
@@ -298,12 +419,14 @@ export function useHlsPlayer(
     hls.attachMedia(video);
 
     return () => {
+      sendMetrics();
       cleanups.forEach((fn) => fn());
       if (retryTimer) clearTimeout(retryTimer);
+      if (startupTimer) clearTimeout(startupTimer);
       hls.destroy();
       hlsRef.current = null;
     };
-  }, [videoRef, streamUrl, attempt, applyQuality]);
+  }, [videoRef, streamUrl, channelId, attempt, applyQuality]);
 
   return {
     status: streamUrl ? status : "idle",

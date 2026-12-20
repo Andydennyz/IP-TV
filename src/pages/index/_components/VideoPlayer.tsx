@@ -28,7 +28,8 @@ export default forwardRef<HTMLVideoElement, Props>(function VideoPlayer(
 
   const { status, options, quality, activeHeight, selectQuality, retry } = useHlsPlayer(
     videoRef,
-    channel?.streamUrl ?? null
+    channel?.streamUrl ?? null,
+    channel?._id ?? null,
   );
   const isStreamLoading = status === "connecting";
   const isBuffering = status === "buffering";

@@ -4,11 +4,12 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const databaseName = process.env.D1_DATABASE_NAME || "iptv-channels";
-const migrationPath = path.join(
-  root,
-  "migrations",
-  "0001_create_channel_catalog.sql",
-);
+const migrationFile =
+  process.argv[2] || "0001_create_channel_catalog.sql";
+if (!/^\d{4}_[a-z0-9_-]+\.sql$/.test(migrationFile)) {
+  throw new Error("Provide a migration filename from the migrations directory.");
+}
+const migrationPath = path.join(root, "migrations", migrationFile);
 
 if (!/^[A-Za-z0-9_-]+$/.test(databaseName)) {
   throw new Error(

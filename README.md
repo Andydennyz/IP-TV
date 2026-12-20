@@ -149,6 +149,27 @@ metadata and stream URLs; keep it out of source control.
 Set `D1_DATABASE_NAME` to the same database name for both migration and import;
 otherwise Wrangler may target a different database from the one bound to Pages.
 
+### Playback reliability monitoring
+
+The player records metrics only when a viewer selects a channel. It does not
+probe the catalog in the background. Reports are aggregated by channel, provider
+host, and day in D1; they do not contain a viewer ID, IP address, or full stream
+URL. Aggregates older than 90 days are pruned when new reports arrive, and the
+admin **Reliability** tab summarizes the last 30 days.
+
+Apply the additional migration to the same D1 database bound as `DB`:
+
+```powershell
+$env:D1_DATABASE_NAME = "db1"
+npm run d1:migrate:reliability
+```
+
+Deploy the Pages app after the migration. The player uses shorter manifest
+timeouts and one quick retry during startup, then a separate longer retry
+policy once playback begins. The catalog currently has no explicit
+alternative-stream relationships, so playback does not guess replacements
+based on similar channel names.
+
 ## Admin access
 
 The `/admin` route and all channel, category, and program write mutations are

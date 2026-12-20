@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "d1:migrate": "node scripts/migrate-d1.mjs",
+    "d1:migrate:reliability": "node scripts/migrate-d1.mjs 0002_create_playback_reliability.sql",
     "d1:import": "node scripts/import-d1-catalog.mjs",
     "prettier-fix": "prettier --write .",
     "prettier-check": "prettier --check ."
