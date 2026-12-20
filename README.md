@@ -1,5 +1,3 @@
-\<div align="center">
-
 # 📺 IP-TV
 
 ### YOUR WORLD. YOUR CHANNELS. ONE SCREEN.
@@ -8,38 +6,25 @@ A modern, cross-platform IPTV streaming application built with React, TypeScript
 
 **Stream. Discover. Organize. Watch.**
 
-\<br/>
+---
 
-
-
-
-
-\
-
-
-\<br/>
-
-[🚀 Features](#-features) · [🏗️ Architecture](#️-system-architecture) · [⚙️ Installation](#-installation) · [📱 Android](#-android-application)
-
-\<br/>
+🚀 [Features](#-features) · 🏗️ [Architecture](#️-system-architecture) · ⚙️ [Installation](#-installation) · 📱 [Android](#-android-application)
 
 ---
 
-### PROJECT OVERVIEW
+## PROJECT OVERVIEW
 
-|         Platform         |         Technology         |
-| :----------------------: | :------------------------: |
-|    🌐 Web Application    |     React + TypeScript     |
-|  📱 Android Application  |          Capacitor         |
-|    🎬 Streaming Engine   |           HLS.js           |
-| 🗄️ Primary Data Backend |           Convex           |
-|    ⚡ Channel Catalogue   |        Cloudflare D1       |
-|   🌍 API Infrastructure  | Cloudflare Pages Functions |
-|     🔐 Authentication    |    OIDC / Hercules Auth    |
+| Platform | Technology |
+|:---:|:---:|
+| 🌐 Web Application | React + TypeScript |
+| 📱 Android Application | Capacitor |
+| 🎬 Streaming Engine | HLS.js |
+| 🗄️ Primary Data Backend | Convex |
+| ⚡ Channel Catalogue | Cloudflare D1 |
+| 🌍 API Infrastructure | Cloudflare Pages Functions |
+| 🔐 Authentication | OIDC / Hercules Auth |
 
 ---
-
-\</div>
 
 # 🎬 About the Project
 
@@ -49,7 +34,7 @@ Rather than functioning as a simple playlist player, the application combines ch
 
 The platform is designed around a modular architecture that supports web browsers and native Android deployment.
 
-### The vision
+### The Vision
 
 - 🌍 Discover television channels from different countries and regions.
 - 📡 Stream live television through HLS-compatible sources.
@@ -63,11 +48,7 @@ The platform is designed around a modular architecture that supports web browser
 
 # ✨ Features
 
-\<table>
-\<tr>
-\<td width="50%" valign="top">
-
-### 📡 Live Television
+## 📡 Live Television
 
 - M3U playlist ingestion.
 - Channel catalogue management.
@@ -76,10 +57,7 @@ The platform is designed around a modular architecture that supports web browser
 - Channel logos and metadata.
 - Direct stream playback.
 
-\</td>
-\<td width="50%" valign="top">
-
-### 🎬 Advanced Video Player
+## 🎬 Advanced Video Player
 
 - HLS.js integration.
 - Adaptive streaming quality.
@@ -89,13 +67,7 @@ The platform is designed around a modular architecture that supports web browser
 - Automatic recovery mechanisms.
 - Live-edge synchronization.
 
-\</td>
-\</tr>
-
-\<tr>
-\<td width="50%" valign="top">
-
-### ❤️ Personalization
+## ❤️ Personalization
 
 - User authentication.
 - Favorite channels.
@@ -103,10 +75,7 @@ The platform is designed around a modular architecture that supports web browser
 - Last-channel preferences.
 - Personalized viewing experience.
 
-\</td>
-\<td width="50%" valign="top">
-
-### 🔎 Discovery & Navigation
+## 🔎 Discovery & Navigation
 
 - Global channel search.
 - Channel information panels.
@@ -115,13 +84,7 @@ The platform is designed around a modular architecture that supports web browser
 - Electronic Program Guide interface.
 - Keyboard shortcuts.
 
-\</td>
-\</tr>
-
-\<tr>
-\<td width="50%" valign="top">
-
-### 🛠️ Administration
+## 🛠️ Administration
 
 - Channel creation and editing.
 - M3U playlist importing.
@@ -130,10 +93,7 @@ The platform is designed around a modular architecture that supports web browser
 - Program management.
 - Administrative access restrictions.
 
-\</td>
-\<td width="50%" valign="top">
-
-### 📊 Playback Intelligence
+## 📊 Playback Intelligence
 
 - Playback success monitoring.
 - Manifest response measurements.
@@ -142,10 +102,6 @@ The platform is designed around a modular architecture that supports web browser
 - HTTP error tracking.
 - Provider-level reliability reports.
 - Historical reliability aggregation.
-
-\</td>
-\</tr>
-\</table>
 
 ---
 
@@ -208,18 +164,18 @@ flowchart TB
     PLAYER --> STREAMS
 ```
 
-### Architectural responsibilities
+### Architectural Responsibilities
 
-| Component                  | Responsibility                                                          |
-| -------------------------- | ----------------------------------------------------------------------- |
-| React                      | Application interface and component rendering                           |
-| React Router               | Navigation and application routing                                      |
-| HLS.js                     | Video streaming and playback management                                 |
-| Convex                     | Authentication-related data, user information and application mutations |
-| Cloudflare Pages Functions | Server-side API endpoints                                               |
-| Cloudflare D1              | Production channel catalogue and playback metrics                       |
-| Convex Storage             | Uploaded channel logo assets                                            |
-| Capacitor                  | Native Android application integration                                  |
+| Component | Responsibility |
+|---|---|
+| React | Application interface and component rendering |
+| React Router | Navigation and application routing |
+| HLS.js | Video streaming and playback management |
+| Convex | User information and application data operations |
+| Cloudflare Pages Functions | Server-side API endpoints |
+| Cloudflare D1 | Production channel catalogue and playback metrics |
+| Convex Storage | Uploaded channel logo assets |
+| Capacitor | Native Android application integration |
 
 ---
 
@@ -255,7 +211,7 @@ flowchart LR
     CF2 --> D1
 ```
 
-### Data responsibilities
+### Data Responsibilities
 
 **Cloudflare D1**
 
@@ -288,7 +244,7 @@ The streaming engine is built around HLS.js and the native HTML5 video element.
 
 It supports adaptive streaming, quality selection, buffering detection and layered recovery.
 
-## Playback lifecycle
+## Playback Lifecycle
 
 ```mermaid
 flowchart TD
@@ -328,21 +284,17 @@ flowchart TD
     N --> J
 ```
 
-### Streaming capabilities
+### Streaming Capabilities
 
-| Capability         | Implementation              |
-| ------------------ | --------------------------- |
-| HLS playback       | HLS.js                      |
-| Video rendering    | HTML5 Video                 |
-| Adaptive quality   | HLS level selection         |
-| Default quality    | 720p preference             |
-| Manual quality     | Quality selection menu      |
-| Startup retries    | One quick retry             |
-| Playback retries   | Up to six retries           |
-| Retry strategy     | Exponential backoff         |
-| Buffer monitoring  | Playback watchdog           |
-| Recovery           | Live-edge resynchronization |
-| Quality adaptation | Automatic quality step-down |
+| Capability | Implementation |
+|---|---|
+| HLS playback | HLS.js |
+| Video rendering | HTML5 Video |
+| Adaptive quality | HLS level selection |
+| Manual quality | Quality selection menu |
+| Buffer monitoring | Playback watchdog |
+| Recovery | Live-edge resynchronization |
+| Quality adaptation | Automatic quality adjustment |
 
 The player also records performance measurements during playback sessions.
 
@@ -356,18 +308,18 @@ One of the important architectural components is the playback reliability monito
 
 Instead of relying entirely on manual testing, the application collects playback performance measurements when viewers select channels.
 
-### Metrics collected
+### Metrics Collected
 
-| Metric            | Description                                        |
-| ----------------- | -------------------------------------------------- |
-| Manifest Response | Time taken to receive the HLS manifest             |
-| First Frame       | Time until the first playable frame                |
-| Segment Loading   | Total media segment loading time                   |
-| Buffering Count   | Number of buffering events                         |
-| HTTP Errors       | Number of HTTP-related playback errors             |
-| Success Rate      | Successful playback attempts versus total attempts |
+| Metric | Description |
+|---|---|
+| Manifest Response | Time taken to receive the HLS manifest |
+| First Frame | Time until the first playable frame |
+| Segment Loading | Media segment loading measurements |
+| Buffering Count | Number of buffering events |
+| HTTP Errors | Number of HTTP-related playback errors |
+| Success Rate | Successful playback attempts versus total attempts |
 
-### Reliability pipeline
+### Reliability Pipeline
 
 ```mermaid
 flowchart LR
@@ -387,9 +339,7 @@ flowchart LR
     DB --> REPORT["Reliability Dashboard"]
 ```
 
-Reliability data is aggregated rather than storing individual viewer identities or full stream URLs.
-
-The system retains historical aggregates for up to 90 days, with the administration dashboard presenting the latest 30-day reporting window.
+Reliability data is aggregated to support channel and provider performance analysis.
 
 ---
 
@@ -425,16 +375,16 @@ flowchart TB
     PROGRAMS --> CONVEX
 ```
 
-### Administrative modules
+### Administrative Modules
 
-| Module            | Functionality                              |
-| ----------------- | ------------------------------------------ |
-| Channels          | Create, edit, delete and organize channels |
-| Categories        | Manage channel categories                  |
-| Playlist Importer | Import external M3U playlists              |
-| Logo Manager      | Upload and manage channel logos            |
-| Programs          | Manage electronic program information      |
-| Reliability       | Review playback performance reports        |
+| Module | Functionality |
+|---|---|
+| Channels | Create, edit, delete and organize channels |
+| Categories | Manage channel categories |
+| Playlist Importer | Import external M3U playlists |
+| Logo Manager | Upload and manage channel logos |
+| Programs | Manage electronic program information |
+| Reliability | Review playback performance reports |
 
 ### Security
 
@@ -553,7 +503,7 @@ flowchart TD
     FRONTEND --> CHANNELS["Channel Catalogue"]
 ```
 
-### Catalogue import capabilities
+### Catalogue Import Capabilities
 
 - Import external M3U playlists.
 - Parse channel metadata.
@@ -594,7 +544,7 @@ flowchart TB
     CAP --> NATIVE["Native Android Integration"]
 ```
 
-### Android capabilities
+### Android Capabilities
 
 - Native Android application packaging.
 - Shared React application codebase.
@@ -613,7 +563,23 @@ flowchart TB
 
 The project uses a modern JavaScript and TypeScript ecosystem.
 
-\<table> \<tr> \<th>Layer\</th> \<th>Technology\</th> \<th>Purpose\</th> \</tr> \<tr> \<td>Frontend\</td> \<td>React 19\</td> \<td>UI architecture\</td> \</tr> \<tr> \<td>Language\</td> \<td>TypeScript 5.9\</td> \<td>Type safety\</td> \</tr> \<tr> \<td>Build Tool\</td> \<td>Vite 7\</td> \<td>Development and production builds\</td> \</tr> \<tr> \<td>Routing\</td> \<td>React Router 7\</td> \<td>Application navigation\</td> \</tr> \<tr> \<td>Streaming\</td> \<td>HLS.js\</td> \<td>HLS playback\</td> \</tr> \<tr> \<td>Backend\</td> \<td>Convex\</td> \<td>Application backend\</td> \</tr> \<tr> \<td>Database\</td> \<td>Cloudflare D1\</td> \<td>Production channel catalogue and reliability data\</td> \</tr> \<tr> \<td>API\</td> \<td>Cloudflare Pages Functions\</td> \<td>Server-side API endpoints\</td> \</tr> \<tr> \<td>Authentication\</td> \<td>OIDC / Hercules Auth\</td> \<td>User authentication\</td> \</tr> \<tr> \<td>Mobile\</td> \<td>Capacitor 8\</td> \<td>Android application\</td> \</tr> \<tr> \<td>Styling\</td> \<td>Tailwind CSS 4\</td> \<td>UI styling\</td> \</tr> \<tr> \<td>Components\</td> \<td>Radix UI\</td> \<td>Accessible UI primitives\</td> \</tr> \<tr> \<td>Icons\</td> \<td>Lucide React\</td> \<td>Icon system\</td> \</tr> \<tr> \<td>Animation\</td> \<td>Moti\</table>
+| Layer | Technology | Purpose |
+|---|---|---|
+| Frontend | React 19 | UI architecture |
+| Language | TypeScript 5.9 | Type safety |
+| Build Tool | Vite 7 | Development and production builds |
+| Routing | React Router 7 | Application navigation |
+| Streaming | HLS.js | HLS playback |
+| Backend | Convex | Application backend |
+| Database | Cloudflare D1 | Production channel catalogue and reliability data |
+| API | Cloudflare Pages Functions | Server-side API endpoints |
+| Authentication | OIDC / Hercules Auth | User authentication |
+| Mobile | Capacitor 8 | Android application |
+| Styling | Tailwind CSS 4 | UI styling |
+| Components | Radix UI | Accessible UI primitives |
+| Icons | Lucide React | Icon system |
+| Animation | Motion | Interface animations |
+| Testing | Vitest | Automated testing |
 
 ---
 
@@ -700,7 +666,7 @@ Install the following:
 - Convex account
 - Android Studio (for Android development)
 
-## 1. Clone the repository
+## 1. Clone the Repository
 
 ```bash
 git clone https://github.com/Andydennyz/IP-TV.git
@@ -708,31 +674,31 @@ git clone https://github.com/Andydennyz/IP-TV.git
 cd IP-TV
 ```
 
-## 2. Install dependencies
+## 2. Install Dependencies
 
 ```bash
 npm install
 ```
 
-## 3. Start the development server
+## 3. Start the Development Server
 
 ```bash
 npm run dev
 ```
 
-## 4. Build for production
+## 4. Build for Production
 
 ```bash
 npm run build
 ```
 
-## 5. Run tests
+## 5. Run Tests
 
 ```bash
 npx vitest run
 ```
 
-## 6. Run linting
+## 6. Run Linting
 
 ```bash
 npm run lint
@@ -744,7 +710,7 @@ npm run lint
 
 The production application uses Cloudflare Pages Functions and D1.
 
-### D1 database configuration
+### D1 Database Configuration
 
 Create a Cloudflare D1 database and configure a Pages binding named:
 
@@ -760,7 +726,7 @@ The binding must point to the intended database in both production and preview e
 npx wrangler login
 ```
 
-### Configure the database name
+### Configure the Database Name
 
 PowerShell:
 
@@ -768,24 +734,18 @@ PowerShell:
 $env:D1_DATABASE_NAME = "your-database-name"
 ```
 
-### Apply migrations
+### Apply Migrations
 
 ```bash
 npm run d1:migrate
 ```
 
-### Import the channel catalogue
+### Import the Channel Catalogue
 
 After downloading a catalogue snapshot from the application's channel manager:
 
 ```bash
 npm run d1:import -- ./iptv-channel-catalog.json
-```
-
-### Apply playback reliability migration
-
-```bash
-npm run d1:migrate:reliability
 ```
 
 Deploy the updated application after configuring the infrastructure.
@@ -796,19 +756,19 @@ Deploy the updated application after configuring the infrastructure.
 
 The Android application uses the same React frontend.
 
-Build the frontend:
+### Build the Frontend
 
 ```bash
 npm run build
 ```
 
-Synchronize Capacitor:
+### Synchronize Capacitor
 
 ```bash
 npx cap sync android
 ```
 
-Open Android Studio:
+### Open Android Studio
 
 ```bash
 npx cap open android
@@ -824,15 +784,15 @@ After frontend changes, rebuild and synchronize the application before generatin
 
 Security is implemented across the application and backend layers.
 
-| Security Area         | Implementation                   |
-| --------------------- | -------------------------------- |
-| Authentication        | OIDC                             |
-| Identity verification | Verified email                   |
-| Admin authorization   | Convex backend checks            |
-| API validation        | Server-side request validation   |
-| Cross-origin access   | Capacitor-aware CORS             |
-| Metrics privacy       | Aggregated reliability reporting |
-| Database access       | Backend-managed operations       |
+| Security Area | Implementation |
+|---|---|
+| Authentication | OIDC |
+| Identity verification | Verified email |
+| Admin authorization | Convex backend checks |
+| API validation | Server-side request validation |
+| Cross-origin access | Capacitor-aware CORS |
+| Metrics privacy | Aggregated reliability reporting |
+| Database access | Backend-managed operations |
 
 Administrative privileges are controlled through the `ADMIN_EMAIL` environment variable on the relevant Convex deployment.
 
@@ -869,23 +829,23 @@ npx vitest run
 
 The project is designed to evolve into a comprehensive television streaming ecosystem.
 
-| Feature                             | Status                |
-| ----------------------------------- | --------------------- |
-| React web application               | ✅ Implemented         |
-| HLS video player                    | ✅ Implemented         |
-| M3U playlist importing              | ✅ Implemented         |
-| Channel categories                  | ✅ Implemented         |
-| User favorites                      | ✅ Implemented         |
-| Viewing history                     | ✅ Implemented         |
-| Administration dashboard            | ✅ Implemented         |
-| Playback reliability monitoring     | ✅ Implemented         |
-| Cloudflare D1 catalogue             | ✅ Implemented         |
-| Android application integration     | ✅ Implemented         |
+| Feature | Status |
+|---|---|
+| React web application | ✅ Implemented |
+| HLS video player | ✅ Implemented |
+| M3U playlist importing | ✅ Implemented |
+| Channel categories | ✅ Implemented |
+| User favorites | ✅ Implemented |
+| Viewing history | ✅ Implemented |
+| Administration dashboard | ✅ Implemented |
+| Playback reliability monitoring | ✅ Implemented |
+| Cloudflare D1 catalogue | ✅ Implemented |
+| Android application integration | ✅ Implemented |
 | Advanced regional channel discovery | 🔄 Future development |
-| Expanded electronic program guide   | 🔄 Future development |
-| Multilingual audio intelligence     | 🔄 Future development |
-| Smart TV application                | 🔄 Future development |
-| Advanced streaming analytics        | 🔄 Future development |
+| Expanded electronic program guide | 🔄 Future development |
+| Multilingual audio intelligence | 🔄 Future development |
+| Smart TV application | 🔄 Future development |
+| Advanced streaming analytics | 🔄 Future development |
 
 ---
 
@@ -911,30 +871,15 @@ Users are responsible for ensuring that the playlists and streams they access ar
 
 ---
 
-\<div align="center">
-
 # 📺 IP-TV
 
-### Built for a connected world.
+### Built for a Connected World.
 
 **Developed by [Andy Dennis](https://github.com/Andydennyz)**
 
 [GitHub Repository](https://github.com/Andydennyz/IP-TV)
 
-\<br/>
-
 *Stream without boundaries. Discover without limits.*
-
-\</div>
-
-
-
-
-
-
-
-
-
 
 
 
