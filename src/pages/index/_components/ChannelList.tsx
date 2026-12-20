@@ -50,8 +50,11 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
 }
 
 type SortOrder = "number" | "name";
-const CHANNEL_ROW_HEIGHT = 64;
-const OVERSCAN_ROWS = 8;
+const CHANNEL_CARD_MIN_WIDTH = 168;
+const CHANNEL_CARD_HEIGHT = 148;
+const CHANNEL_CARD_GAP = 12;
+const CHANNEL_CARD_ROW_HEIGHT = CHANNEL_CARD_HEIGHT + CHANNEL_CARD_GAP;
+const OVERSCAN_ROWS = 2;
 
 export default function ChannelList({
   channels,
@@ -74,7 +77,7 @@ export default function ChannelList({
   const liveOnly = liveOnlyState.view === view && liveOnlyState.enabled;
   const [sortOrder, setSortOrder] = useState<SortOrder>("number");
   const [scrollTop, setScrollTop] = useState(0);
-  const [viewportHeight, setViewportHeight] = useState(640);
+  const [viewport, setViewport] = useState({ width: 480, height: 640 });
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -108,29 +111,46 @@ export default function ChannelList({
     () => channels.filter((channel) => channel.isLive).length,
     [channels],
   );
+  const columns = Math.max(
+    1,
+    Math.floor(
+      (viewport.width + CHANNEL_CARD_GAP) /
+        (CHANNEL_CARD_MIN_WIDTH + CHANNEL_CARD_GAP),
+    ),
+  );
+  const columnWidth = viewport.width / columns;
+  const rowCount = Math.ceil(displayChannels.length / columns);
+  const firstVisibleRow = Math.max(
+    0,
+    Math.floor(scrollTop / CHANNEL_CARD_ROW_HEIGHT) - OVERSCAN_ROWS,
+  );
+  const lastVisibleRow = Math.min(
+    rowCount,
+    Math.ceil((scrollTop + viewport.height) / CHANNEL_CARD_ROW_HEIGHT) +
+      OVERSCAN_ROWS,
+  );
   const firstVisibleIndex = Math.max(
     0,
-    Math.floor(scrollTop / CHANNEL_ROW_HEIGHT) - OVERSCAN_ROWS,
-  );
-  const lastVisibleIndex = Math.min(
-    displayChannels.length,
-    Math.ceil((scrollTop + viewportHeight) / CHANNEL_ROW_HEIGHT) +
-      OVERSCAN_ROWS,
+    firstVisibleRow * columns,
   );
   const visibleChannels = displayChannels.slice(
     firstVisibleIndex,
-    lastVisibleIndex,
+    Math.min(displayChannels.length, lastVisibleRow * columns),
   );
-  const currentChannelIndex = currentChannel
+  const currentChannelItemIndex = currentChannel
     ? channelIndices.get(currentChannel._id)
     : undefined;
+  const currentChannelRow =
+    currentChannelItemIndex === undefined
+      ? undefined
+      : Math.floor(currentChannelItemIndex / columns);
 
   useEffect(() => {
     const element = listRef.current;
-    if (!element || currentChannelIndex === undefined) return;
+    if (!element || currentChannelRow === undefined) return;
 
-    const channelTop = currentChannelIndex * CHANNEL_ROW_HEIGHT;
-    const channelBottom = channelTop + CHANNEL_ROW_HEIGHT;
+    const channelTop = currentChannelRow * CHANNEL_CARD_ROW_HEIGHT;
+    const channelBottom = channelTop + CHANNEL_CARD_ROW_HEIGHT;
     if (channelTop < element.scrollTop) {
       element.scrollTop = channelTop;
       setScrollTop(channelTop);
@@ -139,24 +159,31 @@ export default function ChannelList({
       element.scrollTop = nextScrollTop;
       setScrollTop(nextScrollTop);
     }
-  }, [currentChannel?._id, currentChannelIndex]);
+  }, [currentChannel?._id, currentChannelRow]);
 
   useEffect(() => {
     const element = listRef.current;
     if (!element) return;
 
-    const updateViewportHeight = () =>
-      setViewportHeight(element.clientHeight || 640);
-    updateViewportHeight();
+    const updateViewport = () => {
+      const width = element.clientWidth || 480;
+      const height = element.clientHeight || 640;
+      setViewport((current) =>
+        current.width === width && current.height === height
+          ? current
+          : { width, height },
+      );
+    };
+    updateViewport();
 
     if (typeof ResizeObserver !== "undefined") {
-      const observer = new ResizeObserver(updateViewportHeight);
+      const observer = new ResizeObserver(updateViewport);
       observer.observe(element);
       return () => observer.disconnect();
     }
 
-    window.addEventListener("resize", updateViewportHeight);
-    return () => window.removeEventListener("resize", updateViewportHeight);
+    window.addEventListener("resize", updateViewport);
+    return () => window.removeEventListener("resize", updateViewport);
   }, []);
 
   useEffect(() => {
@@ -189,23 +216,42 @@ export default function ChannelList({
       // Arrow keys work when search is NOT focused
       if (isSearchFocused) return;
 
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (
+        e.key === "ArrowDown" ||
+        e.key === "ArrowUp" ||
+        e.key === "ArrowLeft" ||
+        e.key === "ArrowRight"
+      ) {
         e.preventDefault();
         const currentIdx = currentChannel
           ? (channelIndices.get(currentChannel._id) ?? -1)
           : -1;
-        const newIdx =
-          e.key === "ArrowDown"
-            ? Math.min(currentIdx + 1, displayChannels.length - 1)
-            : Math.max(currentIdx - 1, 0);
+        const baseIndex = Math.max(0, currentIdx);
+        let newIdx = baseIndex;
+        if (e.key === "ArrowDown") {
+          newIdx = Math.min(baseIndex + columns, displayChannels.length - 1);
+        } else if (e.key === "ArrowUp") {
+          newIdx = Math.max(baseIndex - columns, 0);
+        } else if (e.key === "ArrowRight") {
+          newIdx = Math.min(baseIndex + 1, displayChannels.length - 1);
+        } else {
+          newIdx = Math.max(baseIndex - 1, 0);
+        }
 
-        if (newIdx !== currentIdx) {
+        if (displayChannels.length > 0 && newIdx !== currentIdx) {
           const target = displayChannels[newIdx];
           if (target) onSelectChannel(target);
         }
       }
     },
-    [displayChannels, channelIndices, currentChannel, onSelectChannel, view],
+    [
+      displayChannels,
+      channelIndices,
+      currentChannel,
+      columns,
+      onSelectChannel,
+      view,
+    ],
   );
 
   useEffect(() => {
@@ -215,7 +261,7 @@ export default function ChannelList({
 
   const isFiltering = debouncedQuery.trim() !== "" || liveOnly;
   return (
-    <div className="w-[280px] shrink-0 h-full border-r border-border bg-card flex flex-col overflow-hidden">
+    <div className="w-full h-full bg-card flex flex-col overflow-hidden">
       {/* Panel header */}
       <div className="px-4 py-3 border-b border-border flex items-center justify-between shrink-0">
         <h2 className="text-[9px] font-semibold text-muted-foreground uppercase tracking-widest">
@@ -337,14 +383,17 @@ export default function ChannelList({
         className="flex-1 overflow-y-auto"
       >
         {isLoading ? (
-          <div className="p-2 space-y-1">
-            {Array.from({ length: 10 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3 px-3 py-2.5">
-                <Skeleton className="w-6 h-3 rounded shrink-0" />
-                <Skeleton className="w-9 h-9 rounded-md shrink-0" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-3 w-3/4" />
-                  <Skeleton className="h-2.5 w-1/2" />
+          <div className="grid grid-cols-2 gap-3 p-3 xl:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="flex h-[148px] flex-col items-center justify-between rounded-xl border border-border/60 bg-muted/20 p-3"
+              >
+                <Skeleton className="h-3 w-12 self-start" />
+                <Skeleton className="h-14 w-14 rounded-xl" />
+                <div className="w-full space-y-1.5">
+                  <Skeleton className="h-3 w-3/4 mx-auto" />
+                  <Skeleton className="h-2.5 w-1/2 mx-auto" />
                 </div>
               </div>
             ))}
@@ -375,10 +424,12 @@ export default function ChannelList({
         ) : (
           <div
             className="relative"
-            style={{ height: displayChannels.length * CHANNEL_ROW_HEIGHT }}
+            style={{ height: rowCount * CHANNEL_CARD_ROW_HEIGHT }}
           >
             {visibleChannels.map((channel, visibleIndex) => {
               const channelIndex = firstVisibleIndex + visibleIndex;
+              const row = Math.floor(channelIndex / columns);
+              const column = channelIndex % columns;
               const isActive = currentChannel?._id === channel._id;
               const isFav = favoriteIds.has(channel._id);
 
@@ -386,42 +437,53 @@ export default function ChannelList({
                 <div
                   key={channel._id}
                   data-active={isActive}
-                  onClick={() => onSelectChannel(channel)}
                   style={{
                     position: "absolute",
-                    top: channelIndex * CHANNEL_ROW_HEIGHT,
-                    height: CHANNEL_ROW_HEIGHT,
-                    width: "100%",
+                    top: row * CHANNEL_CARD_ROW_HEIGHT + CHANNEL_CARD_GAP / 2,
+                    left: column * columnWidth + CHANNEL_CARD_GAP / 2,
+                    height: CHANNEL_CARD_HEIGHT,
+                    width: columnWidth - CHANNEL_CARD_GAP,
                   }}
-                  className={cn(
-                    "group relative flex items-center gap-3 px-3 py-2.5 cursor-pointer",
-                    "border-b border-border/40 hover:bg-white/[0.04] transition-colors duration-100",
-                    isActive && "bg-primary/10",
-                  )}
+                  className="group"
                 >
-                  {/* Active indicator bar */}
-                  {isActive && (
-                    <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary rounded-r" />
-                  )}
+                  <button
+                    type="button"
+                    aria-label={`Play ${channel.name}`}
+                    aria-pressed={isActive}
+                    onClick={() => onSelectChannel(channel)}
+                    className={cn(
+                      "relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-xl border p-3 text-center",
+                      "bg-gradient-to-br from-card via-card to-muted/50 shadow-sm transition-all duration-150",
+                      "hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                      isActive
+                        ? "border-primary/60 bg-primary/10 shadow-md shadow-primary/10"
+                        : "border-border/60",
+                    )}
+                  >
+                    <div className="flex w-full items-center justify-between pr-7">
+                      <span className="rounded-md bg-background/70 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+                        CH {channel.number}
+                      </span>
+                      {channel.isLive && (
+                        <span className="flex items-center gap-1 rounded-full bg-red-500/15 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-red-400">
+                          <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
+                          Live
+                        </span>
+                      )}
+                    </div>
 
-                  {/* Channel number */}
-                  <span className="text-[10px] text-muted-foreground/50 font-mono w-7 text-right shrink-0 tabular-nums">
-                    {channel.number}
-                  </span>
+                    <ChannelLogo
+                      name={channel.name}
+                      color={channel.logoColor}
+                      logoUrl={channel.logoUrl}
+                      className="!h-14 !w-14 rounded-2xl text-lg shadow-md ring-1 ring-white/10"
+                    />
 
-                  {/* Logo badge */}
-                  <ChannelLogo
-                    name={channel.name}
-                    color={channel.logoColor}
-                    logoUrl={channel.logoUrl}
-                  />
-
-                  {/* Text info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <span
+                    <div className="w-full min-w-0">
+                      <p
                         className={cn(
-                          "text-[13px] font-medium truncate leading-tight",
+                          "truncate text-xs font-semibold",
                           isActive ? "text-primary" : "text-foreground",
                         )}
                       >
@@ -429,38 +491,36 @@ export default function ChannelList({
                           text={channel.name}
                           query={debouncedQuery}
                         />
-                      </span>
-                      {channel.isLive && (
-                        <span className="flex items-center gap-1 shrink-0 text-[8px] font-bold bg-red-600/90 text-white px-1.5 py-0.5 rounded uppercase tracking-wider">
-                          <span className="w-1 h-1 rounded-full bg-white animate-pulse" />
-                          Live
-                        </span>
-                      )}
+                      </p>
+                      <p className="mt-0.5 truncate text-[10px] text-muted-foreground/60">
+                        <HighlightMatch
+                          text={channel.description}
+                          query={debouncedQuery}
+                        />
+                      </p>
                     </div>
-                    <p className="text-[11px] text-muted-foreground/60 truncate leading-tight">
-                      <HighlightMatch
-                        text={channel.description}
-                        query={debouncedQuery}
-                      />
-                    </p>
-                  </div>
+                  </button>
 
-                  {/* Favorite toggle */}
                   <button
+                    type="button"
+                    aria-label={
+                      isFav
+                        ? `Remove ${channel.name} from favorites`
+                        : `Add ${channel.name} to favorites`
+                    }
                     onClick={(e) => {
-                      e.stopPropagation();
                       onToggleFavorite(channel._id);
                     }}
                     title={isFav ? "Remove from favorites" : "Add to favorites"}
                     className={cn(
-                      "shrink-0 p-1 rounded transition-all duration-150",
+                      "absolute right-2 top-2 z-10 rounded-full border border-border/60 bg-background/85 p-1.5 shadow-sm transition-colors",
                       isFav
                         ? "text-yellow-400"
-                        : "text-muted-foreground/40 opacity-0 group-hover:opacity-100",
+                        : "text-muted-foreground/70 hover:text-yellow-400",
                     )}
                   >
                     <Heart
-                      className="w-3.5 h-3.5"
+                      className="h-3.5 w-3.5"
                       fill={isFav ? "currentColor" : "none"}
                     />
                   </button>
@@ -475,7 +535,7 @@ export default function ChannelList({
       {!isLoading && (
         <div className="px-4 py-2 border-t border-border/40 shrink-0">
           <p className="text-[9px] text-muted-foreground/25 text-center tracking-wider">
-            ↑↓ switch &nbsp;·&nbsp; / search &nbsp;·&nbsp; Esc clear
+            ←↑↓→ switch &nbsp;·&nbsp; / search &nbsp;·&nbsp; Esc clear
             &nbsp;·&nbsp; ? help
           </p>
         </div>

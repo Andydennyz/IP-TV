@@ -420,10 +420,9 @@ export default function Index() {
           />
         ) : (
           <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
-            {/* Video player – top on mobile (55% height), right pane on desktop */}
+            {/* Video player fills the remaining desktop space; channels stay browsable beside it. */}
             <div
-              className="md:flex-1 relative flex overflow-hidden min-h-0 order-1 md:order-2"
-              style={{ height: "clamp(180px, 40vh, 360px)" }}
+              className="relative flex min-w-0 min-h-[220px] overflow-hidden order-1 md:order-2 h-[42dvh] max-h-[380px] md:flex-1 md:h-full md:max-h-none md:min-h-0"
             >
               <VideoPlayer
                 ref={videoRef}
@@ -446,8 +445,8 @@ export default function Index() {
               />
             </div>
 
-            {/* Channel list – scrollable panel below video on mobile, left panel on desktop */}
-            <div className="order-2 md:order-1 md:w-[280px] md:shrink-0 flex-1 md:h-full overflow-hidden border-t md:border-t-0 md:border-r border-border">
+            {/* Channel cards – scroll below the player on mobile, beside it on desktop */}
+            <div className="order-2 md:order-1 flex-1 md:flex-none md:w-[clamp(340px,38vw,560px)] md:shrink-0 min-w-0 md:h-full overflow-hidden border-t md:border-t-0 md:border-r border-border">
               <ChannelList
                 channels={filteredChannels}
                 loadError={catalogError}

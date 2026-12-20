@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ChannelWithLogo } from "../_lib/types.ts";
 import ChannelList from "./ChannelList.tsx";
@@ -20,11 +20,12 @@ describe("ChannelList", () => {
       }),
     );
 
+    const onSelectChannel = vi.fn();
     const { container, queryByText } = render(
       <ChannelList
         channels={channels}
-        currentChannel={null}
-        onSelectChannel={vi.fn()}
+        currentChannel={channels[0]}
+        onSelectChannel={onSelectChannel}
         favorites={[]}
         onToggleFavorite={vi.fn()}
         isLoading={false}
@@ -32,7 +33,10 @@ describe("ChannelList", () => {
       />,
     );
 
-    expect(container.querySelectorAll("[data-active]")).toHaveLength(18);
+    expect(container.querySelectorAll("[data-active]")).toHaveLength(12);
     expect(queryByText("Channel 12000")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(onSelectChannel).toHaveBeenCalledWith(channels[1]);
   });
 });
