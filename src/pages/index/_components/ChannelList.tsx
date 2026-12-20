@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Heart, Tv, Search, X, Wifi, ArrowUpDown } from "lucide-react";
 import { cn } from "@/lib/utils.ts";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
@@ -50,6 +50,8 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
 }
 
 type SortOrder = "number" | "name";
+const CHANNEL_ROW_HEIGHT = 64;
+const OVERSCAN_ROWS = 8;
 
 export default function ChannelList({
   channels,
@@ -71,19 +73,12 @@ export default function ChannelList({
   const [liveOnlyState, setLiveOnlyState] = useState({ view, enabled: false });
   const liveOnly = liveOnlyState.view === view && liveOnlyState.enabled;
   const [sortOrder, setSortOrder] = useState<SortOrder>("number");
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(640);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll the active channel into view (after keyboard nav)
-  useEffect(() => {
-    const el = listRef.current?.querySelector<HTMLElement>(
-      '[data-active="true"]',
-    );
-    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [currentChannel?._id]);
-
-  // Filter by debounced query, live-only toggle, then sort
-  const displayChannels = (() => {
+  const displayChannels = useMemo(() => {
     let list = channels;
     if (debouncedQuery.trim() !== "") {
       const q = debouncedQuery.toLowerCase();
@@ -101,7 +96,73 @@ export default function ChannelList({
       list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     }
     return list;
-  })();
+  }, [channels, debouncedQuery, liveOnly, sortOrder]);
+
+  const channelIndices = useMemo(
+    () =>
+      new Map(displayChannels.map((channel, index) => [channel._id, index])),
+    [displayChannels],
+  );
+  const favoriteIds = useMemo(() => new Set(favorites), [favorites]);
+  const liveCount = useMemo(
+    () => channels.filter((channel) => channel.isLive).length,
+    [channels],
+  );
+  const firstVisibleIndex = Math.max(
+    0,
+    Math.floor(scrollTop / CHANNEL_ROW_HEIGHT) - OVERSCAN_ROWS,
+  );
+  const lastVisibleIndex = Math.min(
+    displayChannels.length,
+    Math.ceil((scrollTop + viewportHeight) / CHANNEL_ROW_HEIGHT) +
+      OVERSCAN_ROWS,
+  );
+  const visibleChannels = displayChannels.slice(
+    firstVisibleIndex,
+    lastVisibleIndex,
+  );
+  const currentChannelIndex = currentChannel
+    ? channelIndices.get(currentChannel._id)
+    : undefined;
+
+  useEffect(() => {
+    const element = listRef.current;
+    if (!element || currentChannelIndex === undefined) return;
+
+    const channelTop = currentChannelIndex * CHANNEL_ROW_HEIGHT;
+    const channelBottom = channelTop + CHANNEL_ROW_HEIGHT;
+    if (channelTop < element.scrollTop) {
+      element.scrollTop = channelTop;
+      setScrollTop(channelTop);
+    } else if (channelBottom > element.scrollTop + element.clientHeight) {
+      const nextScrollTop = channelBottom - element.clientHeight;
+      element.scrollTop = nextScrollTop;
+      setScrollTop(nextScrollTop);
+    }
+  }, [currentChannel?._id, currentChannelIndex]);
+
+  useEffect(() => {
+    const element = listRef.current;
+    if (!element) return;
+
+    const updateViewportHeight = () =>
+      setViewportHeight(element.clientHeight || 640);
+    updateViewportHeight();
+
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(updateViewportHeight);
+      observer.observe(element);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener("resize", updateViewportHeight);
+    return () => window.removeEventListener("resize", updateViewportHeight);
+  }, []);
+
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+    setScrollTop(0);
+  }, [view, debouncedQuery, liveOnly, sortOrder]);
 
   // Keyboard navigation:
   //   ↑ / ↓  – switch channel immediately (TV-remote style)
@@ -130,9 +191,9 @@ export default function ChannelList({
 
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
-        const currentIdx = displayChannels.findIndex(
-          (ch) => ch._id === currentChannel?._id,
-        );
+        const currentIdx = currentChannel
+          ? (channelIndices.get(currentChannel._id) ?? -1)
+          : -1;
         const newIdx =
           e.key === "ArrowDown"
             ? Math.min(currentIdx + 1, displayChannels.length - 1)
@@ -144,7 +205,7 @@ export default function ChannelList({
         }
       }
     },
-    [displayChannels, currentChannel, onSelectChannel, view],
+    [displayChannels, channelIndices, currentChannel, onSelectChannel, view],
   );
 
   useEffect(() => {
@@ -153,8 +214,6 @@ export default function ChannelList({
   }, [handleKeyDown]);
 
   const isFiltering = debouncedQuery.trim() !== "" || liveOnly;
-  const liveCount = channels.filter((ch) => ch.isLive).length;
-
   return (
     <div className="w-[280px] shrink-0 h-full border-r border-border bg-card flex flex-col overflow-hidden">
       {/* Panel header */}
@@ -272,7 +331,11 @@ export default function ChannelList({
       )}
 
       {/* Scrollable channel list */}
-      <div ref={listRef} className="flex-1 overflow-y-auto">
+      <div
+        ref={listRef}
+        onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+        className="flex-1 overflow-y-auto"
+      >
         {isLoading ? (
           <div className="p-2 space-y-1">
             {Array.from({ length: 10 }).map((_, i) => (
@@ -310,89 +373,101 @@ export default function ChannelList({
             </Empty>
           </div>
         ) : (
-          displayChannels.map((channel) => {
-            const isActive = currentChannel?._id === channel._id;
-            const isFav = favorites.includes(channel._id);
+          <div
+            className="relative"
+            style={{ height: displayChannels.length * CHANNEL_ROW_HEIGHT }}
+          >
+            {visibleChannels.map((channel, visibleIndex) => {
+              const channelIndex = firstVisibleIndex + visibleIndex;
+              const isActive = currentChannel?._id === channel._id;
+              const isFav = favoriteIds.has(channel._id);
 
-            return (
-              <div
-                key={channel._id}
-                data-active={isActive}
-                onClick={() => onSelectChannel(channel)}
-                className={cn(
-                  "group relative flex items-center gap-3 px-3 py-2.5 cursor-pointer",
-                  "border-b border-border/40 hover:bg-white/[0.04] transition-colors duration-100",
-                  isActive && "bg-primary/10",
-                )}
-              >
-                {/* Active indicator bar */}
-                {isActive && (
-                  <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary rounded-r" />
-                )}
-
-                {/* Channel number */}
-                <span className="text-[10px] text-muted-foreground/50 font-mono w-7 text-right shrink-0 tabular-nums">
-                  {channel.number}
-                </span>
-
-                {/* Logo badge */}
-                <ChannelLogo
-                  name={channel.name}
-                  color={channel.logoColor}
-                  logoUrl={channel.logoUrl}
-                />
-
-                {/* Text info */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 mb-0.5">
-                    <span
-                      className={cn(
-                        "text-[13px] font-medium truncate leading-tight",
-                        isActive ? "text-primary" : "text-foreground",
-                      )}
-                    >
-                      <HighlightMatch
-                        text={channel.name}
-                        query={debouncedQuery}
-                      />
-                    </span>
-                    {channel.isLive && (
-                      <span className="flex items-center gap-1 shrink-0 text-[8px] font-bold bg-red-600/90 text-white px-1.5 py-0.5 rounded uppercase tracking-wider">
-                        <span className="w-1 h-1 rounded-full bg-white animate-pulse" />
-                        Live
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground/60 truncate leading-tight">
-                    <HighlightMatch
-                      text={channel.description}
-                      query={debouncedQuery}
-                    />
-                  </p>
-                </div>
-
-                {/* Favorite toggle */}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleFavorite(channel._id);
+              return (
+                <div
+                  key={channel._id}
+                  data-active={isActive}
+                  onClick={() => onSelectChannel(channel)}
+                  style={{
+                    position: "absolute",
+                    top: channelIndex * CHANNEL_ROW_HEIGHT,
+                    height: CHANNEL_ROW_HEIGHT,
+                    width: "100%",
                   }}
-                  title={isFav ? "Remove from favorites" : "Add to favorites"}
                   className={cn(
-                    "shrink-0 p-1 rounded transition-all duration-150",
-                    isFav
-                      ? "text-yellow-400"
-                      : "text-muted-foreground/40 opacity-0 group-hover:opacity-100",
+                    "group relative flex items-center gap-3 px-3 py-2.5 cursor-pointer",
+                    "border-b border-border/40 hover:bg-white/[0.04] transition-colors duration-100",
+                    isActive && "bg-primary/10",
                   )}
                 >
-                  <Heart
-                    className="w-3.5 h-3.5"
-                    fill={isFav ? "currentColor" : "none"}
+                  {/* Active indicator bar */}
+                  {isActive && (
+                    <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary rounded-r" />
+                  )}
+
+                  {/* Channel number */}
+                  <span className="text-[10px] text-muted-foreground/50 font-mono w-7 text-right shrink-0 tabular-nums">
+                    {channel.number}
+                  </span>
+
+                  {/* Logo badge */}
+                  <ChannelLogo
+                    name={channel.name}
+                    color={channel.logoColor}
+                    logoUrl={channel.logoUrl}
                   />
-                </button>
-              </div>
-            );
-          })
+
+                  {/* Text info */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 mb-0.5">
+                      <span
+                        className={cn(
+                          "text-[13px] font-medium truncate leading-tight",
+                          isActive ? "text-primary" : "text-foreground",
+                        )}
+                      >
+                        <HighlightMatch
+                          text={channel.name}
+                          query={debouncedQuery}
+                        />
+                      </span>
+                      {channel.isLive && (
+                        <span className="flex items-center gap-1 shrink-0 text-[8px] font-bold bg-red-600/90 text-white px-1.5 py-0.5 rounded uppercase tracking-wider">
+                          <span className="w-1 h-1 rounded-full bg-white animate-pulse" />
+                          Live
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground/60 truncate leading-tight">
+                      <HighlightMatch
+                        text={channel.description}
+                        query={debouncedQuery}
+                      />
+                    </p>
+                  </div>
+
+                  {/* Favorite toggle */}
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFavorite(channel._id);
+                    }}
+                    title={isFav ? "Remove from favorites" : "Add to favorites"}
+                    className={cn(
+                      "shrink-0 p-1 rounded transition-all duration-150",
+                      isFav
+                        ? "text-yellow-400"
+                        : "text-muted-foreground/40 opacity-0 group-hover:opacity-100",
+                    )}
+                  >
+                    <Heart
+                      className="w-3.5 h-3.5"
+                      fill={isFav ? "currentColor" : "none"}
+                    />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
 

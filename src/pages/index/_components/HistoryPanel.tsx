@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Clock, Trash2, Tv } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils.ts";
@@ -41,7 +41,13 @@ export default function HistoryPanel({
 }: Props) {
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const channelMap = Object.fromEntries(channels.map((c) => [c._id, c]));
+  const channelMap = useMemo(
+    () =>
+      new Map<string, Channel>(
+        channels.map((channel) => [channel._id, channel]),
+      ),
+    [channels],
+  );
 
   function handleClear() {
     clearHistory();
@@ -87,7 +93,7 @@ export default function HistoryPanel({
           </div>
         ) : (
           history.map((entry, i) => {
-            const liveChannel = channelMap[entry.channelId];
+            const liveChannel = channelMap.get(entry.channelId);
             return (
               <div
                 key={`${entry.channelId}-${i}`}
@@ -97,7 +103,7 @@ export default function HistoryPanel({
                   "border-b border-border/40 transition-colors duration-100",
                   liveChannel
                     ? "cursor-pointer hover:bg-white/[0.04]"
-                    : "opacity-40 cursor-not-allowed"
+                    : "opacity-40 cursor-not-allowed",
                 )}
               >
                 {/* Logo */}
@@ -116,7 +122,9 @@ export default function HistoryPanel({
                     <span className="text-[10px] font-mono text-muted-foreground/50">
                       CH {entry.channelNumber}
                     </span>
-                    <span className="text-muted-foreground/25 text-[10px]">·</span>
+                    <span className="text-muted-foreground/25 text-[10px]">
+                      ·
+                    </span>
                     <span className="text-[10px] text-muted-foreground/50">
                       {formatDistanceToNow(new Date(entry.watchedAt), {
                         addSuffix: true,
@@ -150,11 +158,14 @@ export default function HistoryPanel({
           <AlertDialogHeader>
             <AlertDialogTitle>Clear watch history?</AlertDialogTitle>
             <AlertDialogDescription>
-              All {history.length} entries will be permanently removed from this device.
+              All {history.length} entries will be permanently removed from this
+              device.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="cursor-pointer">Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="cursor-pointer">
+              Cancel
+            </AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer"
               onClick={handleClear}

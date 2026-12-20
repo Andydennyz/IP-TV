@@ -9,6 +9,14 @@ import {
   clearHistory,
   type HistoryEntry,
 } from "./index/_lib/history.ts";
+import {
+  mapD1CatalogChannels,
+  parseD1CatalogResponse,
+} from "./index/_lib/channel-catalog.ts";
+import {
+  readCachedCatalog,
+  writeCachedCatalog,
+} from "./index/_lib/channel-catalog-cache.ts";
 import { useUserSync } from "@/hooks/use-user-sync.ts";
 import Sidebar from "./index/_components/Sidebar.tsx";
 import MobileNav from "./index/_components/MobileNav.tsx";
@@ -91,8 +99,24 @@ export default function Index() {
     if (import.meta.env.DEV) return;
 
     const controller = new AbortController();
-    void fetch("/api/channels", { signal: controller.signal })
-      .then(async (response) => {
+    let active = true;
+    let hasCachedCatalog = false;
+
+    const cachePromise = readCachedCatalog()
+      .then((cachedChannels) => {
+        if (!active || !cachedChannels) return;
+        hasCachedCatalog = true;
+        setD1Channels(mapD1CatalogChannels(cachedChannels));
+      })
+      .catch((error: unknown) => {
+        console.warn("Could not read the local channel cache", error);
+      });
+
+    const refreshCatalog = async () => {
+      try {
+        const response = await fetch("/api/channels", {
+          signal: controller.signal,
+        });
         if (!response.ok) {
           const error = (await response.json().catch(() => null)) as {
             error?: string;
@@ -102,41 +126,25 @@ export default function Index() {
               `Channel catalog request failed (${response.status}).`,
           );
         }
-        return (await response.json()) as {
-          channels: Array<{
-            id: string;
-            categoryId: string;
-            name: string;
-            streamUrl: string;
-            logoColor: string;
-            description: string;
-            isLive: number;
-            number: number;
-            sourceId: string | null;
-            logoUrl: string | null;
-          }>;
-        };
-      })
-      .then(({ channels }) => {
-        setD1Channels(
-          channels.map((channel) => ({
-            _id: channel.id as Channel["_id"],
-            categoryId: channel.categoryId as Channel["categoryId"],
-            name: channel.name,
-            streamUrl: channel.streamUrl,
-            logoColor: channel.logoColor,
-            description: channel.description,
-            isLive: channel.isLive === 1,
-            number: channel.number,
-            sourceId: channel.sourceId ?? undefined,
-            sourceLogoUrl: channel.logoUrl ?? undefined,
-            logoUrl: channel.logoUrl,
-          })),
-        );
+
+        const catalog = parseD1CatalogResponse(await response.json());
+        if (!active) return;
+        setD1Channels(mapD1CatalogChannels(catalog));
         setCatalogError(undefined);
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
+        void writeCachedCatalog(catalog).catch((error: unknown) => {
+          console.warn("Could not update the local channel cache", error);
+        });
+      } catch (error: unknown) {
+        if (controller.signal.aborted || !active) return;
+        await cachePromise;
+        if (!active) return;
+        if (hasCachedCatalog) {
+          console.warn(
+            "Channel refresh failed; continuing with the cached catalog",
+            error,
+          );
+          return;
+        }
         console.error(
           "Failed to load the Cloudflare D1 channel catalog",
           error,
@@ -144,9 +152,15 @@ export default function Index() {
         setCatalogError(
           error instanceof Error ? error.message : "Unable to load channels.",
         );
-      });
+      }
+    };
 
-    return () => controller.abort();
+    void refreshCatalog();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, []);
 
   const channels = import.meta.env.DEV ? allChannels : d1Channels;
@@ -269,8 +283,10 @@ export default function Index() {
   const filteredChannels = useMemo(() => {
     const availableChannels = channels ?? [];
     if (view === "all") return availableChannels;
-    if (view === "favorites")
-      return availableChannels.filter((ch) => favorites.includes(ch._id));
+    if (view === "favorites") {
+      const favoriteIds = new Set(favorites);
+      return availableChannels.filter((ch) => favoriteIds.has(ch._id));
+    }
     return availableChannels.filter((ch) => ch.categoryId === view);
   }, [channels, view, favorites]);
 
@@ -360,11 +376,10 @@ export default function Index() {
     );
   }, [currentChannel, categories]);
 
-  const isLoading =
-    categories === undefined ||
-    (import.meta.env.DEV
-      ? channelsStatus === "LoadingFirstPage"
-      : channels === undefined && catalogError === undefined);
+  const isChannelsLoading = import.meta.env.DEV
+    ? channelsStatus === "LoadingFirstPage"
+    : channels === undefined && catalogError === undefined;
+  const isLoading = categories === undefined || isChannelsLoading;
 
   return (
     <div className="flex h-[100dvh] overflow-hidden bg-background select-none">
@@ -413,7 +428,7 @@ export default function Index() {
               <VideoPlayer
                 ref={videoRef}
                 channel={currentChannel}
-                isAppLoading={isLoading}
+                isAppLoading={isChannelsLoading}
                 onInfoToggle={() => setInfoPanelOpen((v) => !v)}
                 infoOpen={infoPanelOpen}
               />
@@ -440,7 +455,7 @@ export default function Index() {
                 onSelectChannel={selectChannel}
                 favorites={favorites}
                 onToggleFavorite={toggleFavorite}
-                isLoading={isLoading}
+                isLoading={isChannelsLoading}
                 view={view}
               />
             </div>

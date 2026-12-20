@@ -8,3 +8,16 @@ export type ViewState =
 export type ChannelWithLogo = Omit<Doc<"channels">, "_creationTime"> & {
   logoUrl: string | null;
 };
+
+export type D1CatalogChannel = {
+  id: string;
+  categoryId: string;
+  name: string;
+  streamUrl: string;
+  logoColor: string;
+  description: string;
+  isLive: number;
+  number: number;
+  sourceId: string | null;
+  logoUrl: string | null;
+};
