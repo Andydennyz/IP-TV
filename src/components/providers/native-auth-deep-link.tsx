@@ -1,25 +1,31 @@
 import { App } from "@capacitor/app";
 import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { useAuth, useHerculesAuthProvider } from "@usehercules/auth/react";
 import { getNativeAuthCallbackPath } from "@/lib/native-auth-callback.ts";
 
 export function NativeAuthDeepLink() {
   const navigate = useNavigate();
+  const { isLoading } = useAuth();
+  const { userManager } = useHerculesAuthProvider();
+  const [pendingCallbackUrl, setPendingCallbackUrl] = useState<string | null>(
+    null,
+  );
+  const seenUrls = useRef(new Set<string>());
 
   useEffect(() => {
     if (Capacitor.getPlatform() !== "android") return;
 
     let active = true;
     let listener: PluginListenerHandle | undefined;
-    const handledUrls = new Set<string>();
 
     const handleUrl = (url: string) => {
-      if (!active || handledUrls.has(url)) return;
-      const callbackPath = getNativeAuthCallbackPath(url);
-      if (!callbackPath) return;
-      handledUrls.add(url);
-      navigate(callbackPath, { replace: true });
+      if (!active || seenUrls.current.has(url)) return;
+      if (!getNativeAuthCallbackPath(url)) return;
+      seenUrls.current.add(url);
+      setPendingCallbackUrl(url);
     };
 
     const registerListener = async () => {
@@ -52,7 +58,38 @@ export function NativeAuthDeepLink() {
           );
       }
     };
-  }, [navigate]);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingCallbackUrl || isLoading) return;
+
+    let active = true;
+    const processCallback = async () => {
+      try {
+        await userManager.signinRedirectCallback(pendingCallbackUrl);
+        if (active) navigate("/auth/callback", { replace: true });
+      } catch (error) {
+        console.error("Could not complete the Android OIDC callback", error);
+        if (active) {
+          toast.error("Could not complete sign-in", {
+            description:
+              error instanceof Error
+                ? error.message
+                : "The authentication callback was rejected.",
+          });
+          navigate("/", { replace: true });
+        }
+      } finally {
+        if (active) setPendingCallbackUrl(null);
+      }
+    };
+
+    void processCallback();
+
+    return () => {
+      active = false;
+    };
+  }, [isLoading, navigate, pendingCallbackUrl, userManager]);
 
   return null;
 }
