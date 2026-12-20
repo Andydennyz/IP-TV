@@ -8,11 +8,12 @@ import { getNativeAuthCallbackPath } from "@/lib/native-auth-callback.ts";
 
 export function NativeAuthDeepLink() {
   const navigate = useNavigate();
-  const { isLoading } = useAuth();
+  const { isLoading, isAuthenticated } = useAuth();
   const { userManager } = useHerculesAuthProvider();
   const [pendingCallbackUrl, setPendingCallbackUrl] = useState<string | null>(
     null,
   );
+  const [callbackProcessed, setCallbackProcessed] = useState(false);
   const seenUrls = useRef(new Set<string>());
 
   useEffect(() => {
@@ -67,7 +68,7 @@ export function NativeAuthDeepLink() {
     const processCallback = async () => {
       try {
         await userManager.signinRedirectCallback(pendingCallbackUrl);
-        if (active) navigate("/auth/callback", { replace: true });
+        if (active) setCallbackProcessed(true);
       } catch (error) {
         console.error("Could not complete the Android OIDC callback", error);
         if (active) {
@@ -90,6 +91,28 @@ export function NativeAuthDeepLink() {
       active = false;
     };
   }, [isLoading, navigate, pendingCallbackUrl, userManager]);
+
+  useEffect(() => {
+    if (!callbackProcessed) return;
+
+    if (isAuthenticated) {
+      setCallbackProcessed(false);
+      navigate("/auth/callback", { replace: true });
+      return;
+    }
+
+    const timeout = setTimeout(() => {
+      if (!isAuthenticated) {
+        toast.error("Sign-in session was not restored", {
+          description:
+            "The OIDC callback completed, but the app did not receive an authenticated user session.",
+        });
+        setCallbackProcessed(false);
+      }
+    }, 10_000);
+
+    return () => clearTimeout(timeout);
+  }, [callbackProcessed, isAuthenticated, navigate]);
 
   return null;
 }
