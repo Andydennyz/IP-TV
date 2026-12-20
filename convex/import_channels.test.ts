@@ -50,6 +50,7 @@ describe("channels.bulkCreate", () => {
           logoColor: "bg-green-500",
           description: "Kenya",
           isLive: true,
+          number: 10001,
         },
         {
           name: "Kenya News duplicate",

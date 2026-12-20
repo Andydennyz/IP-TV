@@ -184,7 +184,7 @@ export const remove = mutation({
   },
 });
 
-// Bulk-create channels, skipping duplicates by channel number
+// Bulk-create channels, skipping duplicate stream URLs and assigning new numbers
 export const bulkCreate = mutation({
   args: {
     channels: v.array(
@@ -195,6 +195,7 @@ export const bulkCreate = mutation({
         logoColor: v.string(),
         description: v.string(),
         isLive: v.boolean(),
+        number: v.optional(v.number()),
         sourceId: v.optional(v.string()),
         sourceLogoUrl: v.optional(v.string()),
       }),
