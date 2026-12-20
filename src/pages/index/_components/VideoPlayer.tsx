@@ -88,8 +88,26 @@ export default forwardRef<HTMLVideoElement, Props>(function VideoPlayer(
 
       {/* Stream connecting */}
       {channel && isStreamLoading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/85 backdrop-blur-sm">
-          <Loader2 className="w-8 h-8 text-primary animate-spin mb-3" />
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute inset-0 flex flex-col items-center justify-center bg-black/85 backdrop-blur-sm"
+        >
+          <span className="sr-only">Loading stream</span>
+          <div
+            aria-hidden="true"
+            className="mb-3 flex items-center gap-0.5 pr-[0.45em] text-sm font-semibold tracking-[0.45em] text-white/90 sm:text-base"
+          >
+            {"LOADING".split("").map((letter, index) => (
+              <span
+                key={`${letter}-${index}`}
+                className="focus-loading-letter"
+                style={{ animationDelay: `${index * 110}ms` }}
+              >
+                {letter}
+              </span>
+            ))}
+          </div>
           <p className="text-white/50 text-sm">
             Connecting to{" "}
             <span className="text-white/70 font-medium">{channel.name}</span>…
