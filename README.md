@@ -1,6 +1,6 @@
 # 📺 IP-TV
 
-### YOUR WORLD. YOUR CHANNELS. ONE SCREEN.
+## YOUR WORLD. YOUR CHANNELS. ONE SCREEN
 
 A modern, cross-platform IPTV streaming application built with React, TypeScript, HLS.js, Convex, Cloudflare and Capacitor.
 
@@ -8,14 +8,14 @@ A modern, cross-platform IPTV streaming application built with React, TypeScript
 
 ---
 
-🚀 [Features](#-features) · 🏗️ [Architecture](#️-system-architecture) · ⚙️ [Installation](#-installation) · 📱 [Android](#-android-application)
+🚀 [Features](#-features) · 🏗️ [Architecture](#️-system-architecture) · ⚙️ [Installation] (#-installation) · 📱 [Android] (#-android-application)
 
 ---
 
 ## PROJECT OVERVIEW
 
 | Platform | Technology |
-|:---:|:---:|
+| :---: | :---: |
 | 🌐 Web Application | React + TypeScript |
 | 📱 Android Application | Capacitor |
 | 🎬 Streaming Engine | HLS.js |
@@ -26,7 +26,7 @@ A modern, cross-platform IPTV streaming application built with React, TypeScript
 
 ---
 
-# 🎬 About the Project
+## 🎬 About the Project
 
 IP-TV is a modern internet television platform designed to bring live television streaming into a unified, intelligent and customizable viewing experience.
 
@@ -34,7 +34,7 @@ Rather than functioning as a simple playlist player, the application combines ch
 
 The platform is designed around a modular architecture that supports web browsers and native Android deployment.
 
-### The Vision
+## The Vision
 
 - 🌍 Discover television channels from different countries and regions.
 - 📡 Stream live television through HLS-compatible sources.
@@ -46,7 +46,7 @@ The platform is designed around a modular architecture that supports web browser
 
 ---
 
-# ✨ Features
+## ✨ Features
 
 ## 📡 Live Television
 
@@ -105,7 +105,7 @@ The platform is designed around a modular architecture that supports web browser
 
 ---
 
-# 🏗️ System Architecture
+## 🏗️ System Architecture
 
 The application follows a modular, service-oriented architecture.
 
@@ -167,7 +167,7 @@ flowchart TB
 ### Architectural Responsibilities
 
 | Component | Responsibility |
-|---|---|
+| --- | --- |
 | React | Application interface and component rendering |
 | React Router | Navigation and application routing |
 | HLS.js | Video streaming and playback management |
@@ -213,7 +213,7 @@ flowchart LR
 
 ### Data Responsibilities
 
-**Cloudflare D1**
+*Cloudflare D1**
 
 Responsible for:
 
@@ -221,7 +221,7 @@ Responsible for:
 - Active catalogue identification.
 - Playback reliability aggregation.
 
-**Convex**
+*Convex**
 
 Responsible for:
 
@@ -238,7 +238,7 @@ This separation allows the application to retrieve its production channel catalo
 
 ---
 
-# 🎬 Video Streaming Architecture
+## 🎬 Video Streaming Architecture
 
 The streaming engine is built around HLS.js and the native HTML5 video element.
 
@@ -287,7 +287,7 @@ flowchart TD
 ### Streaming Capabilities
 
 | Capability | Implementation |
-|---|---|
+| ---  --- |
 | HLS playback | HLS.js |
 | Video rendering | HTML5 Video |
 | Adaptive quality | HLS level selection |
@@ -302,16 +302,16 @@ These measurements are sent to the playback metrics API in production.
 
 ---
 
-# 📊 Playback Reliability Intelligence
+## 📊 Playback Reliability Intelligence
 
 One of the important architectural components is the playback reliability monitoring system.
 
 Instead of relying entirely on manual testing, the application collects playback performance measurements when viewers select channels.
 
-### Metrics Collected
+## Metrics Collected
 
 | Metric | Description |
-|---|---|
+| --- | --- |
 | Manifest Response | Time taken to receive the HLS manifest |
 | First Frame | Time until the first playable frame |
 | Segment Loading | Media segment loading measurements |
@@ -343,7 +343,7 @@ Reliability data is aggregated to support channel and provider performance analy
 
 ---
 
-# 🛠️ Administration Architecture
+## 🛠️ Administration Architecture
 
 The application includes a dedicated administrative interface.
 
@@ -375,10 +375,10 @@ flowchart TB
     PROGRAMS --> CONVEX
 ```
 
-### Administrative Modules
+## Administrative Modules
 
 | Module | Functionality |
-|---|---|
+| --- | --- |
 | Channels | Create, edit, delete and organize channels |
 | Categories | Manage channel categories |
 | Playlist Importer | Import external M3U playlists |
@@ -396,7 +396,7 @@ Browser-side route protection improves the user experience, while backend author
 
 ---
 
-# 🗄️ Database Architecture
+## 🗄️ Database Architecture
 
 The application uses two database systems with different responsibilities.
 
@@ -475,7 +475,7 @@ The active catalogue identifier allows the application to identify which importe
 
 ---
 
-# 🌐 Channel Catalogue Pipeline
+## 🌐 Channel Catalogue Pipeline
 
 The application supports importing M3U playlists and transferring the resulting catalogue into Cloudflare D1.
 
@@ -503,7 +503,7 @@ flowchart TD
     FRONTEND --> CHANNELS["Channel Catalogue"]
 ```
 
-### Catalogue Import Capabilities
+## Catalogue Import Capabilities
 
 - Import external M3U playlists.
 - Parse channel metadata.
@@ -516,7 +516,7 @@ flowchart TD
 
 ---
 
-# 📱 Android Application Architecture
+## 📱 Android Application Architecture
 
 The Android application is built using Capacitor.
 
@@ -544,7 +544,7 @@ flowchart TB
     CAP --> NATIVE["Native Android Integration"]
 ```
 
-### Android Capabilities
+## Android Capabilities
 
 - Native Android application packaging.
 - Shared React application codebase.
@@ -559,12 +559,12 @@ flowchart TB
 
 ---
 
-# 💻 Technology Stack
+## 💻 Technology Stack
 
 The project uses a modern JavaScript and TypeScript ecosystem.
 
 | Layer | Technology | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | Frontend | React 19 | UI architecture |
 | Language | TypeScript 5.9 | Type safety |
 | Build Tool | Vite 7 | Development and production builds |
@@ -583,7 +583,7 @@ The project uses a modern JavaScript and TypeScript ecosystem.
 
 ---
 
-# 📁 Project Structure
+## 📁 Project Structure
 
 ```text
 IP-TV/
@@ -653,7 +653,7 @@ IP-TV/
 
 ---
 
-# ⚙️ Installation
+## ⚙️ Installation
 
 ## Prerequisites
 
@@ -706,11 +706,11 @@ npm run lint
 
 ---
 
-# ☁️ Cloudflare Infrastructure Setup
+## ☁️ Cloudflare Infrastructure Setup
 
 The production application uses Cloudflare Pages Functions and D1.
 
-### D1 Database Configuration
+## D1 Database Configuration
 
 Create a Cloudflare D1 database and configure a Pages binding named:
 
@@ -752,11 +752,11 @@ Deploy the updated application after configuring the infrastructure.
 
 ---
 
-# 📱 Android Build
+## 📱 Android Build
 
 The Android application uses the same React frontend.
 
-### Build the Frontend
+## Build the Frontend
 
 ```bash
 npm run build
@@ -780,12 +780,12 @@ After frontend changes, rebuild and synchronize the application before generatin
 
 ---
 
-# 🔐 Security Architecture
+## 🔐 Security Architecture
 
 Security is implemented across the application and backend layers.
 
 | Security Area | Implementation |
-|---|---|
+| --- | --- |
 | Authentication | OIDC |
 | Identity verification | Verified email |
 | Admin authorization | Convex backend checks |
@@ -800,7 +800,7 @@ Never commit authentication secrets, API credentials or private configuration fi
 
 ---
 
-# 🧪 Testing & Quality Assurance
+## 🧪 Testing & Quality Assurance
 
 The project includes automated tests for important application components.
 
@@ -825,12 +825,12 @@ npx vitest run
 
 ---
 
-# 🗺️ Development Roadmap
+## 🗺️ Development Roadmap
 
 The project is designed to evolve into a comprehensive television streaming ecosystem.
 
 | Feature | Status |
-|---|---|
+| --- | --- |
 | React web application | ✅ Implemented |
 | HLS video player | ✅ Implemented |
 | M3U playlist importing | ✅ Implemented |
@@ -849,7 +849,7 @@ The project is designed to evolve into a comprehensive television streaming ecos
 
 ---
 
-# 🤝 Contributing
+## 🤝 Contributing
 
 Contributions, suggestions, bug reports and feature requests are welcome.
 
@@ -861,7 +861,7 @@ Contributions, suggestions, bug reports and feature requests are welcome.
 
 ---
 
-# ⚖️ Disclaimer
+## ⚖️  Disclaimer
 
 This project is a software platform for organizing and playing IPTV streams.
 
@@ -871,96 +871,15 @@ Users are responsible for ensuring that the playlists and streams they access ar
 
 ---
 
-# 📺 IP-TV
+## 📺  IP-TV
 
-### Built for a Connected World.
+## Built for a Connected World
 
 **Developed by [Andy Dennis](https://github.com/Andydennyz)**
 
 [GitHub Repository](https://github.com/Andydennyz/IP-TV)
 
 *Stream without boundaries. Discover without limits.*
-
-
-
-
-
-# React + TypeScript + Vite
-
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
-
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
-
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(["dist"]),
-  {
-    files: ["**/*.{ts,tsx}"],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ["./tsconfig.node.json", "./tsconfig.app.json"],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-]);
-```
-
-You can also install the [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from "eslint-plugin-react-x";
-import reactDom from "eslint-plugin-react-dom";
-
-export default defineConfig([
-  globalIgnores(["dist"]),
-  {
-    files: ["**/*.{ts,tsx}"],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs["recommended-typescript"],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ["./tsconfig.node.json", "./tsconfig.app.json"],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-]);
-```
 
 ## Cloudflare D1 channel catalog
 
