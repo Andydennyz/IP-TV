@@ -6,8 +6,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isAndroid = Capacitor.getPlatform() === "android";
   const redirectUri = isAndroid
     ? NATIVE_AUTH_CALLBACK_URI
-    : (import.meta.env.VITE_HERCULES_OIDC_REDIRECT_URI ??
-      `${window.location.origin}/auth/callback`);
+    : `${window.location.origin}/auth/callback`;
   const postLogoutRedirectUri = isAndroid
     ? NATIVE_AUTH_CALLBACK_URI
     : window.location.origin;
